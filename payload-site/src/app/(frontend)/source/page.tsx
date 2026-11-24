@@ -1,269 +1,131 @@
-import React from 'react'
-import { getPayload } from 'payload'
-import config from '@payload-config'
-import { Navigation } from '@/components/Navigation'
-import { Footer } from '@/components/Footer'
 import type { Metadata } from 'next'
+import { SceneHub } from '@/components/site/SceneHub'
+import { Header, Key } from '@/components/site/ui'
+import { SiteFooter } from '@/components/site/SiteFooter'
+import { getLatestRelease, getSourcePage } from '@/lib/siteData'
 
-export const metadata: Metadata = {
-  title: 'The Norns · Source Code & Security Audit · EVE Online',
-  description: 'Audit The Norns source code, security transparency, MIT license, and reproducible local build instructions for EVE Online capsuleers.',
-}
-
+export const metadata: Metadata = { title: 'The Norns · Source & Build', description: 'What The Norns does and does not do, its C# source, how to build it yourself and check a download, and its MIT License.' }
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export default async function SourcePage() {
-  let sourceData: any = null
-  let headerData: any = null
-  let footerData: any = null
-  let latestRelease: any = null
+const strip = (h?: string | null) => (h ? h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() : '')
+const pick = <T,>(arr: any[] | null | undefined, map: (x: any) => T, fb: T[]): T[] => (arr && arr.length ? arr.map(map) : fb)
 
-  try {
-    const payload = await getPayload({ config })
+// Every claim checked against the code on 24.11.2026 (FileAccess.Read; OpenProcess with
+// PROCESS_QUERY_LIMITED_INFORMATION only; no SendInput / keybd_event / mouse_event; network = GitHub Releases).
+const CARDS = [
+  ['Reads local logs only', 'It opens the plain-text combat logs that EVE writes, for reading only. It never writes to them.', 'new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)'],
+  ['Stays out of the game client', 'No DLL injection, no memory reading. To tell an EVE window from others, it asks Windows only for the exe path.', 'OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) · no VM access'],
+  ['Sends no input', 'No simulated keys or clicks. The Carousel module (off by default) brings a client window to the front when you pick it.', 'SendInput · keybd_event · mouse_event: not used'],
+  ['Network: updates only', 'No account, no analytics. At start it checks GitHub Releases for a newer version (a switch turns it off). One-click update downloads the installer from GitHub and checks its SHA-256.', 'github.com/MadisonCatfish/the-norns/releases'],
+]
+const MODULES = [
+  ['Log reading', 'DpsGraph.cs · LogScan.cs', 'Follows the combat logs: hits, bounties, fleet warps. Read logs adds old sessions.'],
+  ['Body', 'Body.cs · Ui.cs · Controls.cs · Glass.cs', 'The hull, its keys and displays, drawn with GDI+.'],
+  ['Modes and modules', 'Modes.cs · Rod.cs · Formula.cs', 'Standard and Competition, Lightning rod, the formula card.'],
+  ['Statistics', 'Statistics.cs', 'Sessions, anomalies, clear times, ISK, the calendar.'],
+  ['Fleet and Carousel', 'Fleet.cs · EveO.cs · Dock.cs · SwitchName.cs', 'Finds EVE clients by window; live preview and switching.'],
+  ['Power display', 'PowerAnims.cs', 'Warp, Cube wave, ノルン, Working.'],
+  ['Alerts', 'SpawnSounds.cs · Volume.cs', 'Titan, dreadnought and faction alerts, sounds, volume.'],
+  ['Tuning', 'Tune.cs · TuneWindow.cs · TuneWarn.cs', "The logic's values with sliders, limits and reset."],
+  ['Updates and tray', 'Update.cs · Tray.cs', 'Update check, one-click update, the tray icon.'],
+  ['Settings and languages', 'Core.cs · Settings.cs · Palette.cs · Loc.cs · lang/', 'Config in %LOCALAPPDATA%, colours, 7 languages.'],
+  ['Installer', 'setup/Setup.cs', 'The installer, with the privacy text and its switches.'],
+  ['Build', 'build.ps1', 'Compiles the exe and the installer with csc.exe.'],
+]
+const MIT = `MIT License
 
-    // Fetch SourcePage global
-    sourceData = await payload.findGlobal({
-      slug: 'source-page',
-    })
+Copyright (c) 2026 The Norns contributors
 
-    // Fetch Header & Footer
-    headerData = await payload.findGlobal({
-      slug: 'header',
-    })
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
-    footerData = await payload.findGlobal({
-      slug: 'footer',
-    })
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-    // Fetch latest release
-    const releasesRes = await payload.find({
-      collection: 'releases',
-      where: { isLatest: { equals: true } },
-      limit: 1,
-    })
-    latestRelease = releasesRes.docs[0] || null
-  } catch (err) {
-    console.error('Source page payload fetch error:', err)
-  }
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
 
-  const installerUrl = latestRelease?.installerUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-Setup-1.7.0.exe'
-  const portableUrl = latestRelease?.portableUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-1.7.0-portable.zip'
-  const versionTag = latestRelease?.version || 'v1.7.0'
-  const githubUrl = sourceData?.githubRepoUrl || 'https://github.com/MadisonCatfish/the-norns'
-  const showBtn1 = sourceData?.heroPrimaryShow ?? true
-  const labelBtn1 = sourceData?.heroPrimaryLabel?.trim() ? sourceData.heroPrimaryLabel : 'Inspect GitHub Repo →'
-  const urlBtn1 = sourceData?.heroPrimaryUrl?.trim() ? sourceData.heroPrimaryUrl : githubUrl
+const BUILD_STEPS: [string, string][] = [
+  ['# 1. Get the source', 'git clone https://github.com/MadisonCatfish/the-norns.git\ncd the-norns'],
+  ['# 2. Build the app (bin\\TheNorns.exe)', 'powershell -ExecutionPolicy Bypass -File native\\build.ps1 -Out bin'],
+  ['# 3. Optional: the installer and the portable zip', 'powershell -ExecutionPolicy Bypass -File native\\build.ps1 -Out release -Setup'],
+  ['# 4. Optional: run the self-tests', 'bin\\TheNorns.exe --selftest-dps selftest_output'],
+]
 
-  const showBtn2 = sourceData?.heroSecondaryShow ?? true
-  const rawLabelBtn2 = sourceData?.heroSecondaryLabel?.trim() ? sourceData.heroSecondaryLabel : 'Download {version} (.exe)'
-  const labelBtn2 = rawLabelBtn2.replace('{version}', versionTag)
-  const urlBtn2 = sourceData?.heroSecondaryUrl?.trim() ? sourceData.heroSecondaryUrl : installerUrl
-
-  const showBtn3 = sourceData?.heroTertiaryShow ?? true
-  const labelBtn3 = sourceData?.heroTertiaryLabel?.trim() ? sourceData.heroTertiaryLabel : 'Review Architecture'
-  const urlBtn3 = sourceData?.heroTertiaryUrl?.trim() ? sourceData.heroTertiaryUrl : '#compliance'
-
+function Terminal({ title, steps }: { title: string; steps: [string, string][] }) {
   return (
-    <>
-      <Navigation
-        data={headerData}
-        activePage="source"
-        installerUrl={installerUrl}
-        portableUrl={portableUrl}
-        versionTag={versionTag}
-      />
+    <div className="term">
+      <div className="term-bar"><span className="label">{title}</span><span className="label">POWERSHELL 5.1+</span></div>
+      <div className="term-body">
+        {steps.map(([c, cmd]) => (
+          <div key={c}><span className="c">{c}</span><code>{cmd}</code></div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
-      <main className="container">
-        {/* Hero Header */}
-        <section className="hero">
-          <div className="live-status-pill">
-            <span className="indicator-dot"></span>
-            <span>{sourceData?.heroBadge || 'OPEN SOURCE · MIT LICENSE · STRICT ZERO-INJECTION'}</span>
-          </div>
-
-          <h1 className="hero-title">
-            {sourceData?.heroTitle ? (
-              <span dangerouslySetInnerHTML={{ __html: sourceData.heroTitle }} />
-            ) : (
-              <>
-                Audit the source.<br />
-                <span className="accent-text">Fly safe in nullsec.</span>
-              </>
-            )}
-          </h1>
-
-          <p className="hero-subtitle">
-            {sourceData?.heroSubtitle ||
-              'Full architectural transparency for fleet commanders and capsuleers. Verify that The Norns runs strictly read-only, never touches exefile.exe memory, and compiles into byte-for-byte verifiable binaries directly from GitHub.'}
-          </p>
-
-          {(showBtn1 || showBtn2 || showBtn3) && (
-            <div className="cta-group">
-              {showBtn1 && (
-                <a
-                  href={urlBtn1}
-                  target={urlBtn1.startsWith('http') ? '_blank' : undefined}
-                  rel={urlBtn1.startsWith('http') ? 'noopener' : undefined}
-                  className="btn btn-primary"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-                  </svg>
-                  {labelBtn1}
-                </a>
-              )}
-              {showBtn2 && (
-                <a
-                  href={urlBtn2}
-                  target={urlBtn2.startsWith('http') ? '_blank' : undefined}
-                  rel={urlBtn2.startsWith('http') ? 'noopener' : undefined}
-                  className="btn btn-secondary"
-                >
-                  {labelBtn2}
-                </a>
-              )}
-              {showBtn3 && (
-                <a
-                  href={urlBtn3}
-                  target={urlBtn3.startsWith('http') ? '_blank' : undefined}
-                  rel={urlBtn3.startsWith('http') ? 'noopener' : undefined}
-                  className="btn btn-secondary"
-                >
-                  {labelBtn3}
-                </a>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* Section 1: Security & Fair Play */}
-        <section className="section-wrap" id="compliance">
-          <div className="section-header">
-            <div className="section-tag">{sourceData?.securityTag || '[ 01 / CCP FAIR PLAY COMPLIANCE ]'}</div>
-            <h2 className="section-title">{sourceData?.securityTitle || 'Architected to stay out of the game client.'}</h2>
-            <p className="section-desc">
-              {sourceData?.securityDesc ||
-                'Every architectural boundary in The Norns is designed to ensure zero interference with the game client, zero network leakage, and absolute peace of mind for multi-billion ISK setups.'}
-            </p>
-          </div>
-
-          <div className="security-grid">
-            {sourceData?.securityCards?.map((card: any, idx: number) => (
-              <div key={card.id || idx} className="security-card">
-                <div className="card-top">
-                  <span className="badge-pill">{card.pill}</span>
-                  <span className="status-check">{card.status}</span>
-                </div>
-                <h3 className="card-heading">{card.title}</h3>
-                <p className="card-desc">{card.description}</p>
-                {card.codeCallout && (
-                  <div className="card-code-callout">
-                    <span className="code-dot"></span>
-                    <code>{card.codeCallout}</code>
-                  </div>
-                )}
-              </div>
-            ))}
+export default async function Source() {
+  const rel = await getLatestRelease()
+  const sp = await getSourcePage()
+  const t = (k: string, fb: string) => strip(sp?.[k]) || fb
+  const cards = pick(sp?.securityCards, (c) => [c.title, c.description, c.codeCallout || ''], CARDS)
+  const modules = pick(sp?.modules, (m) => [m.moduleName, m.sourceFile, m.functionality], MODULES)
+  const steps = pick<[string, string]>(sp?.buildSteps, (b) => [b.comment, b.command], BUILD_STEPS)
+  const license = sp?.licenseText || MIT
+  return (
+    <SceneHub>
+      <Header active="source" version={rel.version} installerUrl={rel.installerUrl} />
+      <main>
+        <section className="page-head">
+          <div className="wrap">
+            <span className="label">SOURCE &amp; BUILD</span>
+            <h1 className="display-l">{t('heroTitle', 'Read the code. Build it yourself.')}</h1>
+            <p className="lead">{t('heroSubtitle', 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.')}</p>
+            <div className="keys"><Key primary icon="arrow" href="https://github.com/MadisonCatfish/the-norns">GitHub repository</Key><Key icon="down" href={rel.installerUrl}>Download {rel.version}</Key></div>
           </div>
         </section>
 
-        {/* Section 2: Codebase Architecture */}
-        <section className="section-wrap" id="codebase">
-          <div className="section-header">
-            <div className="section-tag">{sourceData?.archTag || '[ 02 / CODEBASE ARCHITECTURE ]'}</div>
-            <h2 className="section-title">{sourceData?.archTitle || 'Clean, zero-dependency C# codebase.'}</h2>
-            <p className="section-desc">
-              {sourceData?.archDesc ||
-                'No heavy web wrappers, no Electron bloat, no third-party package dependencies. Pure C# targeting native Windows graphics and non-blocking file streaming.'}
-            </p>
-          </div>
-
-          <div className="master-frame">
-            <div className="frame-bar">
-              <div className="frame-controls">
-                <span></span><span></span><span></span>
-              </div>
-              <div className="frame-title">{sourceData?.archFrameTitle || 'the-norns / native / source-tree'}</div>
-              <div className="frame-badge">{sourceData?.archBadge || 'C# 7.3 · .NET 4.8'}</div>
-            </div>
-
-            <table className="arch-table">
-              <thead>
-                <tr>
-                  <th>Module</th>
-                  <th>Source File</th>
-                  <th>Core Functionality</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sourceData?.modules?.map((mod: any, idx: number) => (
-                  <tr key={mod.id || idx}>
-                    <td><span className="module-tag">{mod.moduleName}</span></td>
-                    <td><span className="file-chip">{mod.sourceFile}</span></td>
-                    <td>{mod.functionality}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Section 3: Reproducible Builds */}
-        <section className="section-wrap" id="build">
-          <div className="section-header">
-            <div className="section-tag">{sourceData?.buildTag || '[ 03 / REPRODUCIBLE BUILDS ]'}</div>
-            <h2 className="section-title">{sourceData?.buildTitle || 'Build your own binary.'}</h2>
-            <p className="section-desc">
-              {sourceData?.buildDesc ||
-                'The Norns compiles using native Windows developer tools (.NET Framework 4.8 via Roslyn). No Node.js, Python, or external package managers required for compilation.'}
-            </p>
-          </div>
-
-          <div className="master-frame">
-            <div className="frame-bar">
-              <div className="frame-controls">
-                <span></span><span></span><span></span>
-              </div>
-              <div className="frame-title">{sourceData?.buildTerminalTitle || 'Windows PowerShell · C:\\The Norns>'}</div>
-              <div className="frame-badge">{sourceData?.buildBadge || 'POWERSHELL 5.1+'}</div>
-            </div>
-
-            <div className="terminal-body">
-              {sourceData?.buildSteps?.map((step: any, idx: number) => (
-                <div key={step.id || idx} className="block">
-                  <span className="comment">{step.comment}</span><br />
-                  <span style={{ whiteSpace: 'pre-line' }}>{step.command}</span>
-                </div>
+        <section className="section">
+          <div className="wrap">
+            <div className="head"><span className="label">01 · WHAT IT DOES AND DOES NOT DO</span><h2 className="display-m">{t('securityTitle', 'Passive by design. Every line can be checked.')}</h2></div>
+            <div className="src-cards">
+              {cards.map(([ct, d, code]) => (
+                <div key={ct} className="src-card"><b className="tick">✓</b><h3>{ct}</h3><p>{d}</p>{code && <code>{code}</code>}</div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 4: MIT License */}
-        <section className="section-wrap" id="license">
-          <div className="section-header">
-            <div className="section-tag">{sourceData?.licenseTag || '[ 04 / OPEN SOURCE LICENSE ]'}</div>
-            <h2 className="section-title">{sourceData?.licenseTitle || 'Perpetual open-source freedom.'}</h2>
-            <p className="section-desc">
-              {sourceData?.licenseDesc ||
-                'Released under the permissive MIT License. You are free to inspect, modify, fork, and distribute.'}
-            </p>
+        <section className="section">
+          <div className="wrap">
+            <div className="head"><span className="label">02 · CODE</span><h2 className="display-m">{t('archTitle', 'One small C# codebase. No packages.')}</h2><p>{t('archDesc', 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.')}</p></div>
+            <table className="src-table">
+              <thead><tr><th>AREA</th><th>FILES</th><th>WHAT IT DOES</th></tr></thead>
+              <tbody>{modules.map(([a, f, d]) => <tr key={a}><td>{a}</td><td className="files">{f}</td><td>{d}</td></tr>)}</tbody>
+            </table>
           </div>
+        </section>
 
-          <div className="license-card">
-            <div className="license-header">
-              <span style={{ fontWeight: 700, color: '#ffffff' }}>{sourceData?.licenseName || 'MIT License'}</span>
-              <span className="license-stamp">{sourceData?.licenseStamp || '✓ VERIFIED PERMISSIVE'}</span>
+        <section className="section" id="build">
+          <div className="wrap two-col">
+            <div>
+              <div className="head"><span className="label">03 · BUILD IT YOURSELF</span><h2 className="display-m">{t('buildTitle', 'Your own exe in two commands.')}</h2></div>
+              <ul className="reqs">{['Windows 10 or 11', '.NET Framework 4.8', 'Visual Studio Build Tools (Roslyn csc.exe)', 'PowerShell 5.1 or later', 'No Node.js, Python or package manager'].map((r) => <li key={r}>{r}</li>)}</ul>
             </div>
-            <div className="license-text" style={{ whiteSpace: 'pre-line' }}>
-              {sourceData?.licenseText}
+            <div className="terms">
+              <Terminal title="BUILD" steps={steps} />
+              <Terminal title="CHECK A DOWNLOAD" steps={[['# Compare the hash with the SHA-256 in the release notes', 'Get-FileHash .\\TheNorns-Setup-1.7.0.exe -Algorithm SHA256']]} />
             </div>
           </div>
         </section>
-      </main>
 
-      <Footer data={footerData} headerData={headerData} />
-    </>
+        <section className="section" id="license">
+          <div className="wrap two-col">
+            <div className="head"><span className="label">04 · LICENSE</span><h2 className="display-m">{t('licenseTitle', 'MIT License.')}</h2><p>{t('licenseDesc', 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.')}</p></div>
+            <pre className="license">{license}</pre>
+          </div>
+        </section>
+      </main>
+      <SiteFooter installerUrl={rel.installerUrl} portableUrl={rel.portableUrl} />
+    </SceneHub>
   )
 }
