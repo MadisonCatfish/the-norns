@@ -1,8 +1,6 @@
 import React from 'react'
 import type { Metadata } from 'next'
 import './styles.css'
-import { MobileNavScript } from '@/components/MobileNavScript'
-import { InteractiveGlassScript } from '@/components/InteractiveGlassScript'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://the-norns.com'),
@@ -10,7 +8,7 @@ export const metadata: Metadata = {
   description: "Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Real-time Vorton bounce DPS, warp-to-warp anomaly timer, and instant dread/titan alarms. Passive: it reads the game's logs and sends no input.",
   openGraph: {
     title: 'The Norns · Elite Fleet HUD for EVE Online',
-    description: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Zero memory injection, 100% passive log tailing.',
+    description: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Passive: reads local logs only, sends no input, no DLL injection, no memory reading.',
     url: 'https://the-norns.com',
     siteName: 'The Norns',
     images: [
@@ -27,7 +25,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'The Norns · Elite Fleet HUD for EVE Online',
-    description: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Zero memory injection, 100% passive log tailing.',
+    description: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Passive: reads local logs only, sends no input, no DLL injection, no memory reading.',
     images: ['/assets/the-norns-competition-poster.jpg'],
   },
   icons: {
@@ -44,21 +42,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
-        <link rel="preload" href="/assets/fonts/Orbitron.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" as="image" href="/assets/norns-client-1.avif" type="image/avif" fetchPriority="high" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
-        />
+        <link rel="preload" href="/assets/fonts/NotoSans.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
-      <body>
-        <div className="bg-canvas" aria-hidden="true" />
-        <MobileNavScript />
-        <InteractiveGlassScript />
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   )
 }
