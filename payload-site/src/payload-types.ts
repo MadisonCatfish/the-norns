@@ -237,7 +237,7 @@ export interface Feature {
   pill: string;
   title: string;
   description: string;
-  colSpan?: ('col-6' | 'col-7' | 'col-5') | null;
+  colSpan?: ('col-6' | 'col-7' | 'col-5' | 'col-12') | null;
   hasLiveBadge?: boolean | null;
   mediaImage?: (number | null) | Media;
   imageUrl?: string | null;

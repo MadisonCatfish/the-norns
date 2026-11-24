@@ -23,7 +23,7 @@ export const Releases: CollectionConfig = {
       name: 'version',
       type: 'text',
       required: true,
-      label: 'Version Tag (e.g. v1.6.0)',
+      label: 'Version Tag (e.g. v1.7.0)',
     },
     {
       name: 'isLatest',

@@ -161,7 +161,7 @@ export function RoadmapView({ items }: RoadmapViewProps) {
       </div>
 
       <footer style={{ color: 'var(--fg-muted, #9aa0a6)', fontSize: '13px', marginTop: '12px', textAlign: 'center' }}>
-        Updated 12.11.2026, 1.6.0 published · Managed via Payload CMS
+        Updated 24.11.2026, 1.7.0 published
       </footer>
     </main>
   )

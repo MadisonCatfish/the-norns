@@ -45,9 +45,9 @@ export default async function RoadmapPage() {
     console.error('Roadmap page payload fetch error:', err)
   }
 
-  const installerUrl = latestRelease?.installerUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.6.0/TheNorns-Setup-1.6.0.exe'
-  const portableUrl = latestRelease?.portableUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.6.0/TheNorns-1.6.0-portable.zip'
-  const versionTag = latestRelease?.version || 'v1.6.0'
+  const installerUrl = latestRelease?.installerUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-Setup-1.7.0.exe'
+  const portableUrl = latestRelease?.portableUrl || 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-1.7.0-portable.zip'
+  const versionTag = latestRelease?.version || 'v1.7.0'
 
   return (
     <>

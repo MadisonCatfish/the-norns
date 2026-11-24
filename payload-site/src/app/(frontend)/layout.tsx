@@ -6,7 +6,7 @@ import { InteractiveGlassScript } from '@/components/InteractiveGlassScript'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://the-norns.com'),
-  title: 'The Norns · Elite Fleet HUD for EVE Online Krabbing & Multi-Boxing',
+  title: 'The Norns · Passive DPS meter for EVE Online',
   description: "Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Real-time Vorton bounce DPS, warp-to-warp anomaly timer, and instant dread/titan alarms. Passive: it reads the game's logs and sends no input.",
   openGraph: {
     title: 'The Norns · Elite Fleet HUD for EVE Online',
