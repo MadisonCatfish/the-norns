@@ -325,3 +325,6 @@ figcaption { display: flex; flex-direction: column; gap: 8px; font-size: 14px; l
 .license { background: var(--panel); border: 1px solid var(--line-2); border-radius: 3px; padding: 24px; font: 400 12px/18px var(--mono); color: var(--fg-2); white-space: pre-wrap; }
 @media (max-width: 1100px) { .rm-grid, .suggest-grid, .src-cards, .two-col, .form-row { grid-template-columns: 1fr; } }
 .more-link.inline { margin-top: 0; color: var(--accent); }
+
+/* Live Preview (draft mode only) */
+.preview-band { position: fixed; right: 12px; bottom: 12px; z-index: 1000; padding: 6px 10px; border-radius: 3px; background: var(--accent, #f5e60a); color: #0b0b0c; font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: .08em; text-decoration: none; }

@@ -7,7 +7,7 @@ export const FAQ: CollectionConfig = {
     plural: 'FAQ Items',
   },
   admin: {
-    group: 'Landing Page Blocks',
+    group: 'Pages',
     useAsTitle: 'question',
     defaultColumns: ['order', 'question', '_status'],
   },
@@ -15,7 +15,7 @@ export const FAQ: CollectionConfig = {
     read: () => true,
   },
   versions: {
-    drafts: true,
+    drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,
   },
   fields: [

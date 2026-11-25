@@ -7,7 +7,7 @@ export const Roadmap: CollectionConfig = {
     plural: 'Roadmap Items',
   },
   admin: {
-    group: 'Site & Navigation',
+    group: 'Pages',
     useAsTitle: 'title',
     defaultColumns: ['order', 'title', 'itemStatus', 'statusLabel', '_status'],
   },
@@ -15,7 +15,7 @@ export const Roadmap: CollectionConfig = {
     read: () => true,
   },
   versions: {
-    drafts: true,
+    drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,
   },
   fields: [

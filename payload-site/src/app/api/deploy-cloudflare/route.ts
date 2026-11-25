@@ -5,6 +5,16 @@ import config from '@payload-config'
 export async function POST(req: Request) {
   try {
     const payload = await getPayload({ config })
+    // Only a logged-in admin user, and only when the hook is switched on for this deployment
+    // (env CLOUDFLARE_DEPLOY_ENABLED=true): the Cloudflare git build still uses an old branch.
+    const { user } = await payload.auth({ headers: req.headers })
+    if (!user) return NextResponse.json({ success: false, message: 'Log in to the admin first.' }, { status: 401 })
+    if (process.env.CLOUDFLARE_DEPLOY_ENABLED !== 'true') {
+      return NextResponse.json(
+        { success: false, message: 'The Cloudflare deploy hook is off for this deployment. Publish updates the Vercel site; the-norns.com is updated by build-pages + wrangler.' },
+        { status: 409 },
+      )
+    }
     const siteSettings: any = await payload.findGlobal({
       slug: 'site-settings',
     })
@@ -21,7 +31,7 @@ export async function POST(req: Request) {
       )
     }
 
-    console.log(`[Cloudflare Deploy] Triggering webhook: ${hookUrl}`)
+    console.log('[Cloudflare Deploy] Triggering the deploy hook')
     const response = await fetch(hookUrl, {
       method: 'POST',
       headers: {

@@ -71,26 +71,26 @@ export interface Config {
     media: Media;
     releases: Release;
     faq: Faq;
-    compliance: Compliance;
-    features: Feature;
-    metrics: Metric;
     roadmap: Roadmap;
     'payload-kv': PayloadKv;
+    'payload-folders': FolderInterface;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    'payload-folders': {
+      documentsAndFolders: 'payload-folders' | 'media';
+    };
+  };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     releases: ReleasesSelect<false> | ReleasesSelect<true>;
     faq: FaqSelect<false> | FaqSelect<true>;
-    compliance: ComplianceSelect<false> | ComplianceSelect<true>;
-    features: FeaturesSelect<false> | FeaturesSelect<true>;
-    metrics: MetricsSelect<false> | MetricsSelect<true>;
     roadmap: RoadmapSelect<false> | RoadmapSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
+    'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -100,16 +100,22 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
-    header: Header;
-    'site-settings': SiteSetting;
-    footer: Footer;
+    'home-page': HomePage;
+    'guide-page': GuidePage;
+    'roadmap-page': RoadmapPage;
     'source-page': SourcePage;
+    header: Header;
+    footer: Footer;
+    'site-settings': SiteSetting;
   };
   globalsSelect: {
-    header: HeaderSelect<false> | HeaderSelect<true>;
-    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
-    footer: FooterSelect<false> | FooterSelect<true>;
+    'home-page': HomePageSelect<false> | HomePageSelect<true>;
+    'guide-page': GuidePageSelect<false> | GuidePageSelect<true>;
+    'roadmap-page': RoadmapPageSelect<false> | RoadmapPageSelect<true>;
     'source-page': SourcePageSelect<false> | SourcePageSelect<true>;
+    header: HeaderSelect<false> | HeaderSelect<true>;
+    footer: FooterSelect<false> | FooterSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -172,6 +178,7 @@ export interface User {
 export interface Media {
   id: number;
   alt?: string | null;
+  folder?: (number | null) | FolderInterface;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -183,6 +190,32 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-folders".
+ */
+export interface FolderInterface {
+  id: number;
+  name: string;
+  folder?: (number | null) | FolderInterface;
+  documentsAndFolders?: {
+    docs?: (
+      | {
+          relationTo?: 'payload-folders';
+          value: number | FolderInterface;
+        }
+      | {
+          relationTo?: 'media';
+          value: number | Media;
+        }
+    )[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  folderType?: 'media'[] | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -209,56 +242,6 @@ export interface Faq {
   id: number;
   question: string;
   answer: string;
-  order?: number | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "compliance".
- */
-export interface Compliance {
-  id: number;
-  indexTag: string;
-  title: string;
-  description: string;
-  order?: number | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "features".
- */
-export interface Feature {
-  id: number;
-  pill: string;
-  title: string;
-  description: string;
-  colSpan?: ('col-6' | 'col-7' | 'col-5' | 'col-12') | null;
-  hasLiveBadge?: boolean | null;
-  mediaImage?: (number | null) | Media;
-  imageUrl?: string | null;
-  isVideo?: boolean | null;
-  videoPoster?: string | null;
-  videoUrl?: string | null;
-  order?: number | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "metrics".
- */
-export interface Metric {
-  id: number;
-  indexTag: string;
-  label: string;
-  value: string;
-  description: string;
   order?: number | null;
   updatedAt: string;
   createdAt: string;
@@ -328,20 +311,12 @@ export interface PayloadLockedDocument {
         value: number | Faq;
       } | null)
     | ({
-        relationTo: 'compliance';
-        value: number | Compliance;
-      } | null)
-    | ({
-        relationTo: 'features';
-        value: number | Feature;
-      } | null)
-    | ({
-        relationTo: 'metrics';
-        value: number | Metric;
-      } | null)
-    | ({
         relationTo: 'roadmap';
         value: number | Roadmap;
+      } | null)
+    | ({
+        relationTo: 'payload-folders';
+        value: number | FolderInterface;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -414,6 +389,7 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  folder?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -456,53 +432,6 @@ export interface FaqSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "compliance_select".
- */
-export interface ComplianceSelect<T extends boolean = true> {
-  indexTag?: T;
-  title?: T;
-  description?: T;
-  order?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "features_select".
- */
-export interface FeaturesSelect<T extends boolean = true> {
-  pill?: T;
-  title?: T;
-  description?: T;
-  colSpan?: T;
-  hasLiveBadge?: T;
-  mediaImage?: T;
-  imageUrl?: T;
-  isVideo?: T;
-  videoPoster?: T;
-  videoUrl?: T;
-  order?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "metrics_select".
- */
-export interface MetricsSelect<T extends boolean = true> {
-  indexTag?: T;
-  label?: T;
-  value?: T;
-  description?: T;
-  order?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "roadmap_select".
  */
 export interface RoadmapSelect<T extends boolean = true> {
@@ -530,6 +459,18 @@ export interface RoadmapSelect<T extends boolean = true> {
 export interface PayloadKvSelect<T extends boolean = true> {
   key?: T;
   data?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-folders_select".
+ */
+export interface PayloadFoldersSelect<T extends boolean = true> {
+  name?: T;
+  folder?: T;
+  documentsAndFolders?: T;
+  folderType?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -564,109 +505,270 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Text of every home page section. Live Preview shows the change before you publish.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "header".
+ * via the `definition` "home-page".
  */
-export interface Header {
+export interface HomePage {
   id: number;
-  brandName: string;
-  brandKatakana?: string | null;
-  logoUrl?: string | null;
-  links?:
-    | {
-        label: string;
-        url: string;
-        sectionId?: string | null;
-        newTab?: boolean | null;
-        id?: string | null;
-      }[]
-    | null;
-  showCta?: boolean | null;
-  ctaLabel?: string | null;
-  ctaUrl?: string | null;
+  hero?: {
+    label?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    /**
+     * {version} is replaced with the latest release version.
+     */
+    primaryLabel?: string | null;
+    secondaryLabel?: string | null;
+    secondaryUrl?: string | null;
+    meta?: string | null;
+    showcase?:
+      | {
+          kind: 'live' | 'competition' | 'tuning';
+          label?: string | null;
+          accent?: boolean | null;
+          caption?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  telemetry?: {
+    label?: string | null;
+    title?: string | null;
+    body?: string | null;
+    linkLabel?: string | null;
+    linkUrl?: string | null;
+  };
+  modes?: {
+    label?: string | null;
+    title?: string | null;
+    body?: string | null;
+    linkLabel?: string | null;
+    linkUrl?: string | null;
+    standardTitle?: string | null;
+    standardModule?: string | null;
+    competitionTitle?: string | null;
+    competitionModule?: string | null;
+    plusTitle?: string | null;
+    plus?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  statistics?: {
+    label?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    /**
+     * Shown as 01, 02, 03.
+     */
+    steps?:
+      | {
+          title: string;
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+    plusTitle?: string | null;
+    plus?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  alarms?: {
+    label?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    /**
+     * Order matters: 1 = titan (red), 2 = dreadnought (yellow), 3 = faction commander (★).
+     */
+    cards?:
+      | {
+          title: string;
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  passive?: {
+    label?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    /**
+     * Order matters: 1 = log art, 2 = keys art, 3 = chip art.
+     */
+    cards?:
+      | {
+          title: string;
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  more?: {
+    label?: string | null;
+    title?: string | null;
+    titleAccent?: string | null;
+    /**
+     * Order matters: 1 = Tuning art, 2 = Warp display, 3 = Carousel art, 4 = Compact art.
+     */
+    tabs?:
+      | {
+          name?: string | null;
+          label?: string | null;
+          accent?: boolean | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    plusTitle?: string | null;
+    plus?:
+      | {
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  changelog?: {
+    title?: string | null;
+    linkLabel?: string | null;
+    linkUrl?: string | null;
+    items?:
+      | {
+          title?: string | null;
+          date?: string | null;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  faq?: {
+    label?: string | null;
+    title?: string | null;
+    intro?: string | null;
+    linkLabel?: string | null;
+    linkUrl?: string | null;
+  };
+  cta?: {
+    title?: string | null;
+    /**
+     * {version} is replaced with the latest release version.
+     */
+    primaryLabel?: string | null;
+    secondaryLabel?: string | null;
+    meta?: string | null;
+  };
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+  };
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
 /**
+ * The /guide page. Anchor = the link target (/guide#anchor), used by the home page links.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-settings".
+ * via the `definition` "guide-page".
  */
-export interface SiteSetting {
+export interface GuidePage {
   id: number;
-  heroBadge?: string | null;
+  label?: string | null;
+  title?: string | null;
+  lead?: string | null;
   /**
-   * First part of the hero title that remains static (e.g. "Fleet HUD for")
+   * {version} is replaced with the latest release version.
    */
-  heroTitlePrefix?: string | null;
-  /**
-   * Dynamic phrases that smoothly morph and blur when the user scrolls down
-   */
-  heroTitlePhrases?:
+  meta?:
     | {
         text: string;
         id?: string | null;
       }[]
     | null;
-  /**
-   * Used if dynamic phrases are empty
-   */
-  heroTitle?: string | null;
-  heroSubtitle?: string | null;
-  heroPrimaryShow?: boolean | null;
-  heroPrimaryLabel?: string | null;
-  heroPrimaryUrl?: string | null;
-  heroSecondaryShow?: boolean | null;
-  heroSecondaryLabel?: string | null;
-  heroSecondaryUrl?: string | null;
-  heroTertiaryShow?: boolean | null;
-  heroTertiaryLabel?: string | null;
-  heroTertiaryUrl?: string | null;
-  githubUrl?: string | null;
-  discordUrl?: string | null;
-  copyrightNotice?: string | null;
-  /**
-   * URL from Cloudflare Pages (Project Settings -> Builds & deployments -> Deploy hooks). Payload sends a POST request here to rebuild the static site.
-   */
-  cloudflareDeployHook?: string | null;
-  /**
-   * When enabled, publishing changes in any section will automatically ping Cloudflare to rebuild the site.
-   */
-  autoDeployOnSave?: boolean | null;
-  _status?: ('draft' | 'published') | null;
-  updatedAt?: string | null;
-  createdAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "footer".
- */
-export interface Footer {
-  id: number;
-  tagline?: string | null;
-  githubUrl?: string | null;
-  releasesUrl?: string | null;
-  columns?:
+  indexTitle?: string | null;
+  sections?:
     | {
-        title: string;
-        links?:
+        anchor?: string | null;
+        figure?: ('log' | 'telemetry' | 'modes' | 'statistics' | 'alarms' | 'settings' | 'tuning' | 'carousel') | null;
+        label?: string | null;
+        tag?: string | null;
+        title?: string | null;
+        lead?: string | null;
+        facts?:
           | {
-              label: string;
-              url: string;
-              newTab?: boolean | null;
+              key: string;
+              text: string;
+              id?: string | null;
+            }[]
+          | null;
+        plus?:
+          | {
+              text: string;
               id?: string | null;
             }[]
           | null;
         id?: string | null;
       }[]
     | null;
-  copyrightNotice?: string | null;
-  ccpDisclaimer?: string | null;
+  glossaryLabel?: string | null;
+  glossaryTitle?: string | null;
+  glossary?:
+    | {
+        term: string;
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * {version} is replaced with the latest release version.
+   */
+  cta?: {
+    title?: string | null;
+    primaryLabel?: string | null;
+    secondaryLabel?: string | null;
+    secondaryUrl?: string | null;
+    meta?: string | null;
+  };
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+  };
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
 /**
+ * Page text. The list comes from Roadmap Items: Completed / In Progress = Released, Planned / Needs Research = Planned, Cancelled = Cancelled. Items titled "Release x.y.z" are not shown.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "roadmap-page".
+ */
+export interface RoadmapPage {
+  id: number;
+  label?: string | null;
+  title?: string | null;
+  lead?: string | null;
+  suggestLabel?: string | null;
+  suggestTitle?: string | null;
+  suggestText?: string | null;
+  email?: string | null;
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Text of the /source page. Live Preview shows the change before you publish.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "source-page".
  */
@@ -723,36 +825,304 @@ export interface SourcePage {
         id?: string | null;
       }[]
     | null;
+  requirements?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  checkTitle?: string | null;
+  checkComment?: string | null;
+  checkCommand?: string | null;
   licenseTag?: string | null;
   licenseTitle?: string | null;
   licenseDesc?: string | null;
   licenseName?: string | null;
   licenseStamp?: string | null;
   licenseText?: string | null;
+  seo?: {
+    title?: string | null;
+    description?: string | null;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * The header of every page. A link whose URL is the current page (/roadmap, /source) is lit.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header".
+ */
+export interface Header {
+  id: number;
+  brandName: string;
+  brandKatakana?: string | null;
+  logoUrl?: string | null;
+  links?:
+    | {
+        label: string;
+        url: string;
+        sectionId?: string | null;
+        newTab?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  githubLabel?: string | null;
+  githubUrl?: string | null;
+  showCta?: boolean | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * The footer of every page. In a link URL, {installer} and {portable} become the latest release downloads.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  tagline?: string | null;
+  githubUrl?: string | null;
+  releasesUrl?: string | null;
+  columns?:
+    | {
+        title: string;
+        links?:
+          | {
+              label: string;
+              url: string;
+              newTab?: boolean | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  copyrightNotice?: string | null;
+  ccpDisclaimer?: string | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * GitHub / Discord links and the deploy settings. Page text is in the Pages group.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  heroBadge?: string | null;
+  /**
+   * First part of the hero title that remains static (e.g. "Fleet HUD for")
+   */
+  heroTitlePrefix?: string | null;
+  /**
+   * Dynamic phrases that smoothly morph and blur when the user scrolls down
+   */
+  heroTitlePhrases?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Used if dynamic phrases are empty
+   */
+  heroTitle?: string | null;
+  heroSubtitle?: string | null;
+  heroPrimaryShow?: boolean | null;
+  heroPrimaryLabel?: string | null;
+  heroPrimaryUrl?: string | null;
+  heroSecondaryShow?: boolean | null;
+  heroSecondaryLabel?: string | null;
+  heroSecondaryUrl?: string | null;
+  heroTertiaryShow?: boolean | null;
+  heroTertiaryLabel?: string | null;
+  heroTertiaryUrl?: string | null;
+  githubUrl?: string | null;
+  discordUrl?: string | null;
+  copyrightNotice?: string | null;
+  /**
+   * URL from Cloudflare Pages (Project Settings -> Builds & deployments -> Deploy hooks). Payload sends a POST request here to rebuild the static site.
+   */
+  cloudflareDeployHook?: string | null;
+  /**
+   * When enabled, publishing changes in any section will automatically ping Cloudflare to rebuild the site.
+   */
+  autoDeployOnSave?: boolean | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "header_select".
+ * via the `definition` "home-page_select".
  */
-export interface HeaderSelect<T extends boolean = true> {
-  brandName?: T;
-  brandKatakana?: T;
-  logoUrl?: T;
-  links?:
+export interface HomePageSelect<T extends boolean = true> {
+  hero?:
     | T
     | {
         label?: T;
-        url?: T;
-        sectionId?: T;
-        newTab?: T;
-        id?: T;
+        title?: T;
+        titleAccent?: T;
+        primaryLabel?: T;
+        secondaryLabel?: T;
+        secondaryUrl?: T;
+        meta?: T;
+        showcase?:
+          | T
+          | {
+              kind?: T;
+              label?: T;
+              accent?: T;
+              caption?: T;
+              id?: T;
+            };
       };
-  showCta?: T;
-  ctaLabel?: T;
-  ctaUrl?: T;
+  telemetry?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        body?: T;
+        linkLabel?: T;
+        linkUrl?: T;
+      };
+  modes?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        body?: T;
+        linkLabel?: T;
+        linkUrl?: T;
+        standardTitle?: T;
+        standardModule?: T;
+        competitionTitle?: T;
+        competitionModule?: T;
+        plusTitle?: T;
+        plus?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+      };
+  statistics?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        titleAccent?: T;
+        steps?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+        plusTitle?: T;
+        plus?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+      };
+  alarms?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        titleAccent?: T;
+        cards?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  passive?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        titleAccent?: T;
+        cards?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  more?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        titleAccent?: T;
+        tabs?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              accent?: T;
+              text?: T;
+              id?: T;
+            };
+        plusTitle?: T;
+        plus?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+      };
+  changelog?:
+    | T
+    | {
+        title?: T;
+        linkLabel?: T;
+        linkUrl?: T;
+        items?:
+          | T
+          | {
+              title?: T;
+              date?: T;
+              text?: T;
+              id?: T;
+            };
+      };
+  faq?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        intro?: T;
+        linkLabel?: T;
+        linkUrl?: T;
+      };
+  cta?:
+    | T
+    | {
+        title?: T;
+        primaryLabel?: T;
+        secondaryLabel?: T;
+        meta?: T;
+      };
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -760,33 +1130,67 @@ export interface HeaderSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "site-settings_select".
+ * via the `definition` "guide-page_select".
  */
-export interface SiteSettingsSelect<T extends boolean = true> {
-  heroBadge?: T;
-  heroTitlePrefix?: T;
-  heroTitlePhrases?:
+export interface GuidePageSelect<T extends boolean = true> {
+  label?: T;
+  title?: T;
+  lead?: T;
+  meta?:
     | T
     | {
         text?: T;
         id?: T;
       };
-  heroTitle?: T;
-  heroSubtitle?: T;
-  heroPrimaryShow?: T;
-  heroPrimaryLabel?: T;
-  heroPrimaryUrl?: T;
-  heroSecondaryShow?: T;
-  heroSecondaryLabel?: T;
-  heroSecondaryUrl?: T;
-  heroTertiaryShow?: T;
-  heroTertiaryLabel?: T;
-  heroTertiaryUrl?: T;
-  githubUrl?: T;
-  discordUrl?: T;
-  copyrightNotice?: T;
-  cloudflareDeployHook?: T;
-  autoDeployOnSave?: T;
+  indexTitle?: T;
+  sections?:
+    | T
+    | {
+        anchor?: T;
+        figure?: T;
+        label?: T;
+        tag?: T;
+        title?: T;
+        lead?: T;
+        facts?:
+          | T
+          | {
+              key?: T;
+              text?: T;
+              id?: T;
+            };
+        plus?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  glossaryLabel?: T;
+  glossaryTitle?: T;
+  glossary?:
+    | T
+    | {
+        term?: T;
+        text?: T;
+        id?: T;
+      };
+  cta?:
+    | T
+    | {
+        title?: T;
+        primaryLabel?: T;
+        secondaryLabel?: T;
+        secondaryUrl?: T;
+        meta?: T;
+      };
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -794,28 +1198,22 @@ export interface SiteSettingsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "footer_select".
+ * via the `definition` "roadmap-page_select".
  */
-export interface FooterSelect<T extends boolean = true> {
-  tagline?: T;
-  githubUrl?: T;
-  releasesUrl?: T;
-  columns?:
+export interface RoadmapPageSelect<T extends boolean = true> {
+  label?: T;
+  title?: T;
+  lead?: T;
+  suggestLabel?: T;
+  suggestTitle?: T;
+  suggestText?: T;
+  email?: T;
+  seo?:
     | T
     | {
         title?: T;
-        links?:
-          | T
-          | {
-              label?: T;
-              url?: T;
-              newTab?: T;
-              id?: T;
-            };
-        id?: T;
+        description?: T;
       };
-  copyrightNotice?: T;
-  ccpDisclaimer?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -877,12 +1275,117 @@ export interface SourcePageSelect<T extends boolean = true> {
         command?: T;
         id?: T;
       };
+  requirements?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  checkTitle?: T;
+  checkComment?: T;
+  checkCommand?: T;
   licenseTag?: T;
   licenseTitle?: T;
   licenseDesc?: T;
   licenseName?: T;
   licenseStamp?: T;
   licenseText?: T;
+  seo?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header_select".
+ */
+export interface HeaderSelect<T extends boolean = true> {
+  brandName?: T;
+  brandKatakana?: T;
+  logoUrl?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        sectionId?: T;
+        newTab?: T;
+        id?: T;
+      };
+  githubLabel?: T;
+  githubUrl?: T;
+  showCta?: T;
+  ctaLabel?: T;
+  ctaUrl?: T;
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer_select".
+ */
+export interface FooterSelect<T extends boolean = true> {
+  tagline?: T;
+  githubUrl?: T;
+  releasesUrl?: T;
+  columns?:
+    | T
+    | {
+        title?: T;
+        links?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+              newTab?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  copyrightNotice?: T;
+  ccpDisclaimer?: T;
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  heroBadge?: T;
+  heroTitlePrefix?: T;
+  heroTitlePhrases?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  heroTitle?: T;
+  heroSubtitle?: T;
+  heroPrimaryShow?: T;
+  heroPrimaryLabel?: T;
+  heroPrimaryUrl?: T;
+  heroSecondaryShow?: T;
+  heroSecondaryLabel?: T;
+  heroSecondaryUrl?: T;
+  heroTertiaryShow?: T;
+  heroTertiaryLabel?: T;
+  heroTertiaryUrl?: T;
+  githubUrl?: T;
+  discordUrl?: T;
+  copyrightNotice?: T;
+  cloudflareDeployHook?: T;
+  autoDeployOnSave?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;

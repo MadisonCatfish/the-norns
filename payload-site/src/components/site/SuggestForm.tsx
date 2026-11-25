@@ -1,11 +1,10 @@
 'use client'
 import { useState } from 'react'
 
-const TO = 'thenorns.support@proton.me'
 
 /** "Suggest a feature". The site is static, so for now the form opens the visitor's mail app with the text filled in
  *  (mailto). On the live site it will post to a backend (for example Payload's Form Builder with an email adapter). */
-export function SuggestForm() {
+export function SuggestForm({ to = 'thenorns.support@proton.me' }: { to?: string }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [idea, setIdea] = useState('')
@@ -14,7 +13,7 @@ export function SuggestForm() {
     e.preventDefault()
     if (!idea.trim()) return
     const body = `${idea.trim()}\n\n— ${name.trim() || 'anonymous'}${email.trim() ? ` <${email.trim()}>` : ''}`
-    window.location.href = `mailto:${TO}?subject=${encodeURIComponent('Feature idea for The Norns')}&body=${encodeURIComponent(body)}`
+    window.location.href = `mailto:${to}?subject=${encodeURIComponent('Feature idea for The Norns')}&body=${encodeURIComponent(body)}`
     setSent(true)
   }
   return (

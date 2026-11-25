@@ -6,6 +6,7 @@ const routes = [
   { url: '/', file: 'site/index.html' },
   { url: '/roadmap', file: 'site/roadmap.html' },
   { url: '/source', file: 'site/source.html' },
+  { url: '/guide', file: 'site/guide.html' },
 ];
 
 const HTML_REF = /(?:src|href)="(\/_next\/[^"]+)"/g;

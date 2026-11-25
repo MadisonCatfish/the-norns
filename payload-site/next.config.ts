@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
         source: '/roadmap.html',
         destination: '/roadmap',
       },
+      {
+        source: '/guide.html',
+        destination: '/guide',
+      },
     ]
   },
   images: {

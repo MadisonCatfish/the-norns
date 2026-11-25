@@ -1,27 +1,25 @@
 import { Brand } from './ui'
 import { FooterECG } from '@/app/(frontend)/FooterECG'
+import { fill, getFooter, getHeader, getLatestRelease } from '@/lib/siteData'
 
-type Link = [string, string]
-/** The one footer of every page; its graph is the live site's FooterECG, unchanged. */
-export function SiteFooter({ installerUrl, portableUrl }: { installerUrl: string; portableUrl: string }) {
-  const cols: [string, Link[]][] = [
-    ['PRODUCT', [['Telemetry', '/#telemetry'], ['Modes', '/#modes'], ['Statistics', '/#statistics'], ['Alarms', '/#alarms'], ['FAQ', '/#faq']]],
-    ['ENGINEERING', [['Source & Build', '/source'], ['Roadmap', '/roadmap'], ['Changelog', 'https://github.com/MadisonCatfish/the-norns/blob/main/CHANGELOG.md']]],
-    ['DISTRIBUTION', [['Installer (.exe)', installerUrl], ['Portable (.zip)', portableUrl], ['GitHub', 'https://github.com/MadisonCatfish/the-norns']]],
-    ['LEGAL', [['EULA', '/eula.txt'], ['MIT License', '/source#license']]],
-  ]
+/** The one footer of every page (Footer global); its graph is the live site's FooterECG, unchanged. */
+export async function SiteFooter() {
+  const [f, h, rel] = await Promise.all([getFooter(), getHeader(), getLatestRelease()])
   return (
     <footer className="footer js-footer-ecg">
       <FooterECG />
       <div className="wrap">
         <div className="footer-top">
-          <div className="footer-brand"><Brand /><p>Dedicated telemetry companion for EVE Online EDENCOM &amp; Smartbomb ratting fleets. Passive, read-only, zero injection.</p></div>
-          {cols.map(([h, links]) => (
-            <div key={h} className="footer-col"><span className="label">{h}</span>{links.map(([x, u]) => <a key={x} href={u}>{x}</a>)}</div>
+          <div className="footer-brand"><Brand name={h.brandName} jp={h.brandKatakana} logo={h.logoUrl} /><p>{f.tagline}</p></div>
+          {f.columns.map((c) => (
+            <div key={c.title} className="footer-col">
+              <span className="label">{c.title}</span>
+              {c.links.map((l) => <a key={l.label} href={fill(l.url, rel)} {...(l.newTab ? { target: '_blank', rel: 'noopener' } : {})}>{l.label}</a>)}
+            </div>
           ))}
         </div>
-        <p className="footer-meta">© 2026 The Norns (ノルン). Independent open-source companion under the MIT License.</p>
-        <p className="footer-meta dim">The Norns is an independent fan-made tool, not affiliated with or endorsed by CCP hf. EVE, EVE Online and CCP are trademarks or registered trademarks of CCP hf.</p>
+        <p className="footer-meta">{f.copyrightNotice}</p>
+        <p className="footer-meta dim">{f.ccpDisclaimer}</p>
       </div>
     </footer>
   )

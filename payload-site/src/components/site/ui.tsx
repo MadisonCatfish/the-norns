@@ -6,8 +6,13 @@ import { standardView, competitionView } from './scenes/modes'
 import { platesView } from './scenes/plates'
 import { tuningSvg, logSvg, keysSvg, chipSvg } from './svg'
 
-/* ---------- Header: transparent at the top, glass once the page scrolls ---------- */
-export function Header({ active, version = '1.7.0', installerUrl = '#' }: { active?: 'roadmap' | 'source'; version?: string; installerUrl?: string }) {
+/* ---------- Header: transparent at the top, glass once the page scrolls (text from the Header global) ---------- */
+export type HeaderData = {
+  brandName: string; brandKatakana: string; logoUrl: string
+  links: { label: string; url: string; newTab?: boolean }[]
+  githubLabel: string; githubUrl: string; showCta: boolean; ctaLabel: string; ctaUrl: string
+}
+export function Header({ active, data, ctaHref, ctaText }: { active?: string; data: HeaderData; ctaHref: string; ctaText: string }) {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8)
@@ -15,34 +20,31 @@ export function Header({ active, version = '1.7.0', installerUrl = '#' }: { acti
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
+  const tab = (nt?: boolean) => (nt ? { target: '_blank', rel: 'noopener' } : {})
   return (
     <header className={'header' + (scrolled ? ' is-scrolled' : '')}>
       <div className="wrap header-row">
-        <Brand />
+        <Brand name={data.brandName} jp={data.brandKatakana} logo={data.logoUrl} />
         <nav className="nav">
-          <a href="/#telemetry">Telemetry</a>
-          <a href="/#modes">Modes</a>
-          <a href="/#statistics">Statistics</a>
-          <a href="/#alarms">Alarms</a>
-          <a href="/#faq">FAQ</a>
-          <a href="/roadmap" className={active === 'roadmap' ? 'on' : ''}>Roadmap</a>
-          <a href="/source" className={active === 'source' ? 'on' : ''}>Source</a>
+          {data.links.map((l) => (
+            <a key={l.label + l.url} href={l.url} className={active && l.url === active ? 'on' : ''} {...tab(l.newTab)}>{l.label}</a>
+          ))}
         </nav>
         <div className="header-actions">
-          <a className="nav-link" href="https://github.com/MadisonCatfish/the-norns">GitHub</a>
-          <Key primary icon="down" href={installerUrl}>Download {version}</Key>
+          {data.githubLabel && <a className="nav-link" href={data.githubUrl}>{data.githubLabel}</a>}
+          {data.showCta && <Key primary icon="down" href={ctaHref}>{ctaText}</Key>}
         </div>
       </div>
     </header>
   )
 }
 
-export function Brand() {
+export function Brand({ name = 'THE NORNS', jp = 'ノルン', logo = '/assets/logo-64.webp' }: { name?: string; jp?: string; logo?: string }) {
   return (
     <a className="brand" href="/">
-      <img src="/assets/logo-64.webp" width={28} height={28} alt="" />
-      <span className="brand-name">THE NORNS</span>
-      <span className="brand-jp">ノルン</span>
+      <img src={logo} width={28} height={28} alt="" />
+      <span className="brand-name">{name}</span>
+      <span className="brand-jp">{jp}</span>
     </a>
   )
 }
@@ -161,29 +163,24 @@ export function SiteCounter() {
 }
 
 /* ---------- More: tabs ---------- */
-export function MoreTabs() {
-  const tabs = ['Tuning', 'Power display', 'Carousel', 'Compact & Potato'] as const
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Tuning')
+export type MoreTab = { name: string; label: string; accent: boolean; text: string }
+/** Tabs of section 06. The art is chosen by position: 1 Tuning sketch, 2 Warp display, 3 Carousel, 4 Compact. */
+export function MoreTabs({ tabs }: { tabs: MoreTab[] }) {
+  const [tab, setTab] = useState(0)
+  const t = tabs[Math.min(tab, tabs.length - 1)]
+  const Art = [TuningSketch, WarpDisplay, CarouselArt, CompactArt][tab] ?? TuningSketch
   return (
     <div className="more">
       <div className="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
+        {tabs.map((x, i) => (
+          <button key={x.name + i} role="tab" aria-selected={tab === i} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{x.name}</button>
         ))}
       </div>
       <div className="more-pane">
         <div className="more-text">
-          {tab === 'Tuning' && (<><span className="label accent">NEW IN 1.7.0</span><p>The numbers behind the logic, open to you. One page per module, every value with a slider, its limits, its default and a reset key. Changed values are lit and the band says TUNED.</p></>)}
-          {tab === 'Power display' && (<><span className="label">FOUR ANIMATIONS</span><p>Warp, Cube wave, ノルン and Working on the small display. Warp runs in step with the fleet&apos;s warp, read from the combat log.</p></>)}
-          {tab === 'Carousel' && (<><span className="label">OFF BY DEFAULT</span><p>A square per client beside the hull, the active one lit. Pick one and that client comes to the front; its pilot&apos;s name shows on the display.</p></>)}
-          {tab === 'Compact & Potato' && (<><span className="label">FOR BIG FLEETS</span><p>Compact keeps the key numbers on a short hull. Potato mode drops frames, glow and animation: about 3.5 % CPU with 10+ clients.</p></>)}
+          {t && (<><span className={'label' + (t.accent ? ' accent' : '')}>{t.label}</span><p>{t.text}</p></>)}
         </div>
-        <div className="more-art">
-          {tab === 'Tuning' && <TuningSketch />}
-          {tab === 'Power display' && <WarpDisplay />}
-          {tab === 'Carousel' && <CarouselArt />}
-          {tab === 'Compact & Potato' && <CompactArt />}
-        </div>
+        <div className="more-art"><Art /></div>
       </div>
     </div>
   )

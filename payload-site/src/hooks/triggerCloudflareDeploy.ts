@@ -8,7 +8,7 @@ import type {
 // Notify Cloudflare Pages deploy hook
 async function notifyDeploy(hookUrl: string) {
   try {
-    console.log(`[Auto-Deploy] Triggering Cloudflare Pages Deploy Hook: ${hookUrl}`)
+    console.log('[Auto-Deploy] Triggering the Cloudflare Pages deploy hook')
     const res = await fetch(hookUrl, { method: 'POST' })
     if (res.ok) {
       console.log(`[Auto-Deploy] ✓ Cloudflare Pages build triggered successfully!`)
@@ -22,6 +22,9 @@ async function notifyDeploy(hookUrl: string) {
 
 async function deployIfEnabled(req: any, doc: any, where: string) {
   if (doc?._status === 'draft') return
+  // Off unless this deployment opts in (env CLOUDFLARE_DEPLOY_ENABLED=true): the Cloudflare git build
+  // still builds an old branch, so a publish must not rebuild the-norns.com from it.
+  if (process.env.CLOUDFLARE_DEPLOY_ENABLED !== 'true') return
   try {
     const settings: any = await req.payload.findGlobal({ slug: 'site-settings' })
     const hookUrl = process.env.CLOUDFLARE_DEPLOY_HOOK || settings?.cloudflareDeployHook

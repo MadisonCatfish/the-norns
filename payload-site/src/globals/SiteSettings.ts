@@ -215,3 +215,16 @@ export const SiteSettings: GlobalConfig = {
     },
   ],
 }
+
+// The old site's hero fields stay in the DB (same columns) but the new home page does not read them:
+// its hero text is in Pages → Home Page. Hide them so the admin shows only what the site uses.
+const hideLegacy = (fields: any[]): any[] =>
+  fields.map((f) =>
+    f.name?.startsWith('hero')
+      ? { ...f, admin: { ...f.admin, hidden: true } }
+      : f.type === 'collapsible' || f.type === 'row'
+        ? { ...f, ...(f.type === 'collapsible' && String(f.label).startsWith('Hero') ? { admin: { ...f.admin, condition: () => false } } : {}), fields: hideLegacy(f.fields) }
+        : f,
+  )
+SiteSettings.fields = hideLegacy(SiteSettings.fields)
+SiteSettings.admin = { ...SiteSettings.admin, description: 'GitHub / Discord links and the deploy settings. Page text is in the Pages group.' }

@@ -15,7 +15,7 @@ export const Releases: CollectionConfig = {
     read: () => true,
   },
   versions: {
-    drafts: true,
+    drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,
   },
   fields: [

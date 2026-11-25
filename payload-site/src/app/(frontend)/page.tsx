@@ -1,9 +1,11 @@
 import type React from 'react'
+import type { Metadata } from 'next'
+import { SiteHeader } from '@/components/site/SiteHeader'
 import { SceneHub } from '@/components/site/SceneHub'
 import { SiteFooter } from '@/components/site/SiteFooter'
-import { getLatestRelease, getFaq } from '@/lib/siteData'
+import { getLatestRelease, getFaq, getHome, fill } from '@/lib/siteData'
 import {
-  Header, Brand, Key, Clip, HeroGrid, FigStandard, FigCompetition, Plates,
+  Key, Clip, HeroGrid, FigStandard, FigCompetition, Plates,
   TuningSketch, LogCode, SiteCounter, MoreTabs, PassiveArt,
 } from '@/components/site/ui'
 
@@ -21,14 +23,21 @@ const FAQ_FALLBACK: [string, string][] = [
   ['Which languages does it support?', 'English, Ukrainian, Spanish, German, Italian, French and Chinese (Simplified). Settings → General switches the language.'],
 ]
 
-const Plus = ({ items }: { items: string[] }) => (
+const Plus = ({ title, items }: { title: string; items: string[] }) => (
   <div className="plus">
-    <span className="plus-title">In this module</span>
+    <span className="plus-title">{title}</span>
     <ul>{items.map((i) => <li key={i}>{i} <i>+</i></li>)}</ul>
   </div>
 )
 
 const pct = (x: number, y: number) => ({ left: `${(x / 560) * 100}%`, top: `${(y / 280) * 100}%` })
+
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await getHome()
+  return { title: h.seo.title, description: h.seo.description }
+}
+
+const CLIP_LABEL: Record<string, string> = { live: 'The Norns in Standard mode', competition: 'The Norns in Competition mode' }
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -36,35 +45,33 @@ export const revalidate = 0
 export default async function Home() {
   const rel = await getLatestRelease()
   const FAQ = await getFaq(FAQ_FALLBACK)
+  const h = await getHome()
+  const f = (x: string) => fill(x, rel)
   return (
     <SceneHub>
-      <Header version={rel.version} installerUrl={rel.installerUrl} />
+      <SiteHeader />
       <main>
         {/* HERO */}
         <section className="hero">
           <HeroGrid />
           <div className="wrap hero-content">
-            <span className="label">PASSIVE DPS METER &amp; FLEET TELEMETRY HUD · EVE ONLINE</span>
-            <h1 className="display-l two-tone hero-title">The combat log, turned into telemetry. <span>See how hard your pack hits, what each site paid and what just landed on grid.</span></h1>
+            <span className="label">{h.hero.label}</span>
+            <h1 className="display-l two-tone hero-title">{h.hero.title} <span>{h.hero.titleAccent}</span></h1>
             <div className="hero-actions">
-              <Key primary icon="down" href={rel.installerUrl}>Download {rel.version}</Key>
-              <Key icon="arrow" href="https://github.com/MadisonCatfish/the-norns">Source on GitHub</Key>
-              <span className="meta">Windows 10 / 11 · free · MIT · reads local logs only</span>
+              <Key primary icon="down" href={rel.installerUrl}>{f(h.hero.primaryLabel)}</Key>
+              <Key icon="arrow" href={h.hero.secondaryUrl}>{h.hero.secondaryLabel}</Key>
+              <span className="meta">{h.hero.meta}</span>
             </div>
           </div>
           <div className="wrap showcase">
-            <figure>
-              <div className="render"><Clip name="live" label="The Norns in Standard mode" /></div>
-              <figcaption><span className="label">STANDARD</span>A smartbombing anchor with its gunboats: Vorton DPS, smartbomb cycles, the ISK grid.</figcaption>
-            </figure>
-            <figure>
-              <div className="render"><Clip name="competition" label="The Norns in Competition mode" /></div>
-              <figcaption><span className="label">COMPETITION</span>A frigate runner carries the lightning: the Smartbombs module becomes Lightning rod.</figcaption>
-            </figure>
-            <figure>
-              <div className="render render-sketch"><TuningSketch /></div>
-              <figcaption><span className="label accent">TUNING · NEW IN 1.7.0</span>The numbers behind the logic, open to you: a slider, its limits, its default and a reset key.</figcaption>
-            </figure>
+            {h.hero.showcase.map((x, i) => (
+              <figure key={i}>
+                {x.kind === 'tuning'
+                  ? <div className="render render-sketch"><TuningSketch /></div>
+                  : <div className="render"><Clip name={x.kind} label={CLIP_LABEL[x.kind] || x.label} /></div>}
+                <figcaption><span className={'label' + (x.accent ? ' accent' : '')}>{x.label}</span>{x.caption}</figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
@@ -72,8 +79,8 @@ export default async function Home() {
         <section className="section" id="telemetry">
           <div className="wrap">
             <div className="head split">
-              <div><span className="label">01 · TELEMETRY</span><h2 className="display-l">From log lines to a number you trust</h2></div>
-              <div><p className="body">Every hit in the combat log becomes clean data: each pilot&apos;s DPS, each smartbomb&apos;s cycle, the damage you take. One look tells you how well your Smartbomb pack or Thunder pack is working.</p><a className="more-link" href="#">How it works →</a></div>
+              <div><span className="label">{h.telemetry.label}</span><h2 className="display-l">{h.telemetry.title}</h2></div>
+              <div><p className="body">{h.telemetry.body}</p>{h.telemetry.linkLabel && <a className="more-link" href={h.telemetry.linkUrl}>{h.telemetry.linkLabel}</a>}</div>
             </div>
             <div className="telemetry">
               <LogCode />
@@ -87,12 +94,12 @@ export default async function Home() {
         <section className="section" id="modes">
           <div className="wrap">
             <div className="head split">
-              <div><span className="label">02 · MODES</span><h2 className="display-l">One app for the way your pack flies</h2></div>
-              <div><p className="body">Havens are run by different packs. Standard reads a smartbombing anchor with its gunboats. Competition reads a fast frigate runner that carries the lightning, and turns the Smartbombs module into Lightning rod.</p><a className="more-link" href="#">Settings → Modes →</a></div>
+              <div><span className="label">{h.modes.label}</span><h2 className="display-l">{h.modes.title}</h2></div>
+              <div><p className="body">{h.modes.body}</p>{h.modes.linkLabel && <a className="more-link" href={h.modes.linkUrl}>{h.modes.linkLabel}</a>}</div>
             </div>
             <div className="modes">
               <div className="mode-card">
-                <div className="mode-top"><span className="label">FIG 2.1</span><span className="label strong">STANDARD</span></div>
+                <div className="mode-top"><span className="label">FIG 2.1</span><span className="label strong">{h.modes.standardTitle}</span></div>
                 <div className="glass">
                   <FigStandard>
                     <span className="tag" style={pct(410, 222)}>ANCHOR · SMARTBOMBS</span>
@@ -100,12 +107,12 @@ export default async function Home() {
                   </FigStandard>
                 </div>
                 <div className="module">
-                  <span className="label">SMARTBOMBS · CYCLE</span>
+                  <span className="label">{h.modes.standardModule}</span>
                   <div className="sb-bars">{[0.92, 0.78, 1, 0.64, 0.86, 0.71].map((v, i) => <i key={i} style={{ ['--v' as string]: v, ['--i' as string]: i } as React.CSSProperties} />)}</div>
                 </div>
               </div>
               <div className="mode-card">
-                <div className="mode-top"><span className="label">FIG 2.2</span><span className="label strong">COMPETITION</span></div>
+                <div className="mode-top"><span className="label">FIG 2.2</span><span className="label strong">{h.modes.competitionTitle}</span></div>
                 <div className="glass">
                   <FigCompetition>
                     <span className="tag red" style={pct(440, 166)}>SPAWN</span>
@@ -114,7 +121,7 @@ export default async function Home() {
                   </FigCompetition>
                 </div>
                 <div className="module">
-                  <span className="label">LIGHTNING ROD · RUNNER</span>
+                  <span className="label">{h.modes.competitionModule}</span>
                   <svg className="ecg" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden>
                     <path className="ecg-in" d="M0 40 L40 40 L48 12 L56 52 L64 40 L120 40 L128 8 L136 54 L144 40 L210 40 L218 16 L226 50 L234 40 L300 40 L308 10 L316 52 L324 40 L400 40" />
                     <path className="ecg-rep" d="M0 46 C60 44 100 47 160 45 S260 46 400 44" />
@@ -123,7 +130,7 @@ export default async function Home() {
                 </div>
               </div>
             </div>
-            <Plus items={['Standard mode', 'Smartbombs module', 'Competition mode', 'Lightning rod ECG']} />
+            <Plus title={h.modes.plusTitle} items={h.modes.plus} />
           </div>
         </section>
 
@@ -131,14 +138,14 @@ export default async function Home() {
         <section className="section inverse" id="statistics">
           <div className="wrap">
             <div className="head">
-              <span className="label">03 · STATISTICS</span>
-              <h2 className="display-l two-tone">Every site counted. Every ISK kept. <span>Anomalies, clear times and bounties add up on their own, and every session stays on your PC.</span></h2>
+              <span className="label">{h.statistics.label}</span>
+              <h2 className="display-l two-tone">{h.statistics.title} <span>{h.statistics.titleAccent}</span></h2>
             </div>
             <div className="stats">
               <ol className="steps">
-                <li className="on"><em>01</em><div><b>Warp in</b><p>The timer starts at the fleet&apos;s warp. Bounties begin to fill this site&apos;s ISK.</p></div></li>
-                <li><em>02</em><div><b>Clear</b><p>Every client&apos;s bounties light the ISK grid; a faction spawn adds ★.</p></div></li>
-                <li><em>03</em><div><b>Warp out</b><p>+1 anomaly, its clear time and its ISK go into the session. A warp with no damage is not counted.</p></div></li>
+                {h.statistics.steps.map((x, i) => (
+                  <li key={i} className={i === 0 ? 'on' : ''}><em>{String(i + 1).padStart(2, '0')}</em><div><b>{x.title}</b><p>{x.text}</p></div></li>
+                ))}
               </ol>
               <div className="stat-scene">
                 <span className="label">FIG 3.1 · WARP IN</span>
@@ -155,7 +162,7 @@ export default async function Home() {
                 <div className="cal"><span className="label">NOVEMBER</span><div>{Array.from({ length: 30 }, (_, i) => <i key={i} className={i === 23 ? 'today' : [1, 3, 6, 7, 9, 12, 14, 16, 17, 19, 20, 22].includes(i) ? 'had' : ''} />)}</div></div>
               </div>
             </div>
-            <Plus items={['Anomaly timer', 'Re-warp detection', 'ISK grid', 'Session statistics', 'Calendar', 'Read logs']} />
+            <Plus title={h.statistics.plusTitle} items={h.statistics.plus} />
           </div>
         </section>
 
@@ -163,13 +170,19 @@ export default async function Home() {
         <section className="section" id="alarms">
           <div className="wrap">
             <div className="head">
-              <span className="label">04 · ALARMS</span>
-              <h2 className="display-l two-tone">Save the fleet. Take the loot. <span>The hull itself tells you what just landed on grid, within seconds of the first shot.</span></h2>
+              <span className="label">{h.alarms.label}</span>
+              <h2 className="display-l two-tone">{h.alarms.title} <span>{h.alarms.titleAccent}</span></h2>
             </div>
             <div className="alarms">
-              <figure><span className="label">FIG 4.1</span><Plates kind="titan" /><h3>Titan on grid</h3><p>The whole hull heats red. Time to align out and save the ships.</p></figure>
-              <figure><span className="label">FIG 4.2</span><Plates kind="dread" /><h3>Pirate dreadnought</h3><p>The hull heats yellow. You decide: fight or leave.</p></figure>
-              <figure><span className="label">FIG 4.3</span><Plates kind="commander"><span className="badge">★ 3</span></Plates><h3>Faction commander</h3><p>A ★ in the counter, so the battleship&apos;s loot is not left behind.</p></figure>
+              {h.alarms.cards.slice(0, 3).map((x, i) => (
+                <figure key={i}>
+                  <span className="label">FIG 4.{i + 1}</span>
+                  {i === 0 && <Plates kind="titan" />}
+                  {i === 1 && <Plates kind="dread" />}
+                  {i === 2 && <Plates kind="commander"><span className="badge">★ 3</span></Plates>}
+                  <h3>{x.title}</h3><p>{x.text}</p>
+                </figure>
+              ))}
             </div>
           </div>
         </section>
@@ -178,13 +191,13 @@ export default async function Home() {
         <section className="section">
           <div className="wrap">
             <div className="head">
-              <span className="label">05 · PASSIVE BY DESIGN</span>
-              <h2 className="display-l two-tone">It only reads. <span>The Norns reads the text logs EVE already writes on your PC. Nothing else.</span></h2>
+              <span className="label">{h.passive.label}</span>
+              <h2 className="display-l two-tone">{h.passive.title} <span>{h.passive.titleAccent}</span></h2>
             </div>
             <div className="trust">
-              <div><PassiveArt kind="log" /><h3>Reads local logs only</h3><p>The combat and game logs in your Documents folder. Read-only.</p></div>
-              <div><PassiveArt kind="keys" /><h3>Sends no input</h3><p>No keystrokes, no clicks, nothing goes into the game client.</p></div>
-              <div><PassiveArt kind="chip" /><h3>No injection, no memory reading</h3><p>No DLL injection, no memory scraping. Nothing about you leaves the PC.</p></div>
+              {h.passive.cards.slice(0, 3).map((x, i) => (
+                <div key={i}><PassiveArt kind={(['log', 'keys', 'chip'] as const)[i]} /><h3>{x.title}</h3><p>{x.text}</p></div>
+              ))}
             </div>
           </div>
         </section>
@@ -193,13 +206,13 @@ export default async function Home() {
         <section className="section">
           <div className="wrap">
             <div className="head">
-              <span className="label">06 · MORE</span>
-              <h2 className="display-l two-tone">Made to sit next to the game. <span>Small, quiet, and yours to adjust.</span></h2>
+              <span className="label">{h.more.label}</span>
+              <h2 className="display-l two-tone">{h.more.title} <span>{h.more.titleAccent}</span></h2>
             </div>
-            <MoreTabs />
+            <MoreTabs tabs={h.more.tabs} />
             <div className="plus">
-              <span className="plus-title">Also in the app</span>
-              <ul className="cols-2">{['Tray icon with DPS and ISK', 'One-click update, SHA-256 checked', 'Eye comfort and hull colours', 'Alert sounds, one volume', 'No-client alarm', 'UI scale 100 / 125 / 150 %', '7 languages', 'Potato mode: ~3.5 % CPU'].map((i) => <li key={i}>{i} <i>+</i></li>)}</ul>
+              <span className="plus-title">{h.more.plusTitle}</span>
+              <ul className="cols-2">{h.more.plus.map((i) => <li key={i}>{i} <i>+</i></li>)}</ul>
             </div>
           </div>
         </section>
@@ -207,10 +220,10 @@ export default async function Home() {
         {/* 07 CHANGELOG */}
         <section className="section">
           <div className="wrap">
-            <div className="head row"><h2 className="display-l">Changelog</h2><a className="more-link" href="#">All releases →</a></div>
+            <div className="head row"><h2 className="display-l">{h.changelog.title}</h2>{h.changelog.linkLabel && <a className="more-link" href={h.changelog.linkUrl}>{h.changelog.linkLabel}</a>}</div>
             <ol className="timeline">
-              {[['1.7.0 · Tuning and Warp', "The logic's numbers open to the player; the power display warps with the fleet.", '24.11.2026'], ["1.6.1 · What's new scrolls", 'A scroll bar in About; the installer text fits larger Windows text.', '12.11.2026'], ['1.6.0 · Eye comfort, carousel focus', "Hull tone and Eye comfort; the pilot's name when you switch clients; alert sounds.", '12.11.2026'], ['1.5.3 · Fixes', 'Smaller fixes after 1.5.2.', '06.11.2026']].map(([t, d, date], i) => (
-                <li key={t} className={i === 0 ? 'on' : ''}><i /><b>{t}</b><p>{d}</p><span className="label">{date}</span></li>
+              {h.changelog.items.map((x, i) => (
+                <li key={x.title + i} className={i === 0 ? 'on' : ''}><i /><b>{x.title}</b><p>{x.text}</p><span className="label">{x.date}</span></li>
               ))}
             </ol>
           </div>
@@ -219,7 +232,7 @@ export default async function Home() {
         {/* FAQ (the live site's questions; the network answers brought up to date with one-click update) */}
         <section className="section" id="faq">
           <div className="wrap faq-wrap">
-            <div className="head"><span className="label">FAQ</span><h2 className="display-l">Questions, answered.</h2><p>Still missing something? <a className="more-link inline" href="/roadmap#suggest">Ask or suggest a feature →</a></p></div>
+            <div className="head"><span className="label">{h.faq.label}</span><h2 className="display-l">{h.faq.title}</h2><p>{h.faq.intro} {h.faq.linkLabel && <a className="more-link inline" href={h.faq.linkUrl}>{h.faq.linkLabel}</a>}</p></div>
             <div className="faq">
               {FAQ.map(([q, a], i) => (
                 <details key={q} open={i === 0}><summary>{q}<i /></summary><p>{a}</p></details>
@@ -231,14 +244,14 @@ export default async function Home() {
         {/* 08 CTA */}
         <section className="section cta">
           <div className="wrap">
-            <h2 className="display-xl">Your next site, read at a glance.</h2>
-            <div className="keys"><Key primary icon="down" href={rel.installerUrl}>Download {rel.version}</Key><Key href={rel.portableUrl}>Portable .zip</Key></div>
-            <span className="label dim">Windows 10 / 11 · free · MIT · SHA-256 in the release notes</span>
+            <h2 className="display-xl">{h.cta.title}</h2>
+            <div className="keys"><Key primary icon="down" href={rel.installerUrl}>{f(h.cta.primaryLabel)}</Key><Key href={rel.portableUrl}>{h.cta.secondaryLabel}</Key></div>
+            <span className="label dim">{h.cta.meta}</span>
           </div>
         </section>
       </main>
 
-      <SiteFooter installerUrl={rel.installerUrl} portableUrl={rel.portableUrl} />
+      <SiteFooter />
     </SceneHub>
   )
 }

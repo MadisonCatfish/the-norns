@@ -1,17 +1,20 @@
 import type { GlobalConfig } from 'payload'
+import { SOURCE_EXTRA as X } from '../content/defaults'
+import { list, seo, text } from './fields'
 
 export const SourcePage: GlobalConfig = {
   slug: 'source-page',
   label: 'Source & Build Page',
   admin: {
-    group: 'Site & Navigation',
+    group: 'Pages',
+    description: 'Text of the /source page. Live Preview shows the change before you publish.',
   },
   access: {
     read: () => true,
   },
   versions: {
-    drafts: true,
-    max: 20,
+    drafts: { autosave: { interval: 800 } },
+    max: 30,
   },
   fields: [
     // 1. Hero
@@ -19,19 +22,19 @@ export const SourcePage: GlobalConfig = {
       name: 'heroBadge',
       type: 'text',
       label: 'Hero Badge',
-      defaultValue: 'OPEN SOURCE · MIT LICENSE · STRICT ZERO-INJECTION',
+      defaultValue: 'SOURCE & BUILD',
     },
     {
       name: 'heroTitle',
       type: 'text',
       label: 'Hero Title',
-      defaultValue: 'Audit the source. Fly safe in nullsec.',
+      defaultValue: 'Read the code. Build it yourself.',
     },
     {
       name: 'heroSubtitle',
       type: 'textarea',
       label: 'Hero Subtitle',
-      defaultValue: 'Full architectural transparency for fleet commanders and capsuleers. Verify that The Norns runs strictly read-only, never touches exefile.exe memory, and compiles into byte-for-byte verifiable binaries directly from GitHub.',
+      defaultValue: 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.',
     },
     {
       name: 'githubRepoUrl',
@@ -61,7 +64,7 @@ export const SourcePage: GlobalConfig = {
               name: 'heroPrimaryLabel',
               type: 'text',
               label: 'Button 1 Text',
-              defaultValue: 'Inspect GitHub Repo →',
+              defaultValue: 'GitHub repository',
               admin: { width: '35%' },
             },
             {
@@ -87,7 +90,7 @@ export const SourcePage: GlobalConfig = {
               name: 'heroSecondaryLabel',
               type: 'text',
               label: 'Button 2 Text (use {version} for current version)',
-              defaultValue: 'Download {version} (.exe)',
+              defaultValue: 'Download {version}',
               admin: { width: '35%' },
             },
             {
@@ -106,7 +109,7 @@ export const SourcePage: GlobalConfig = {
               name: 'heroTertiaryShow',
               type: 'checkbox',
               label: 'Show Button 3 (Architecture / Anchor)',
-              defaultValue: true,
+              defaultValue: false,
               admin: { width: '25%' },
             },
             {
@@ -133,19 +136,19 @@ export const SourcePage: GlobalConfig = {
       name: 'securityTag',
       type: 'text',
       label: 'Security Section Tag',
-      defaultValue: '[ 01 / CCP FAIR PLAY COMPLIANCE ]',
+      defaultValue: '01 · WHAT IT DOES AND DOES NOT DO',
     },
     {
       name: 'securityTitle',
       type: 'text',
       label: 'Security Section Title',
-      defaultValue: 'Architected to stay out of the game client.',
+      defaultValue: 'Passive by design. Every line can be checked.',
     },
     {
       name: 'securityDesc',
       type: 'textarea',
       label: 'Security Section Description',
-      defaultValue: 'Every architectural boundary in The Norns is designed to ensure zero interference with the game client, zero network leakage, and absolute peace of mind for multi-billion ISK setups.',
+      defaultValue: 'Each claim below is checked against the code.',
     },
     {
       name: 'securityCards',
@@ -200,19 +203,19 @@ export const SourcePage: GlobalConfig = {
       name: 'archTag',
       type: 'text',
       label: 'Architecture Tag',
-      defaultValue: '[ 02 / CODEBASE ARCHITECTURE ]',
+      defaultValue: '02 · CODE',
     },
     {
       name: 'archTitle',
       type: 'text',
       label: 'Architecture Title',
-      defaultValue: 'Clean, zero-dependency C# codebase.',
+      defaultValue: 'One small C# codebase. No packages.',
     },
     {
       name: 'archDesc',
       type: 'textarea',
       label: 'Architecture Description',
-      defaultValue: 'No heavy web wrappers, no Electron bloat, no third-party package dependencies. Pure C# targeting native Windows graphics and non-blocking file streaming.',
+      defaultValue: 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.',
     },
     {
       type: 'row',
@@ -221,7 +224,7 @@ export const SourcePage: GlobalConfig = {
           name: 'archFrameTitle',
           type: 'text',
           label: 'Window Bar Title',
-          defaultValue: 'the-norns / native / source-tree',
+          defaultValue: 'the-norns / native',
           admin: { width: '50%' },
         },
         {
@@ -275,19 +278,19 @@ export const SourcePage: GlobalConfig = {
       name: 'buildTag',
       type: 'text',
       label: 'Build Section Tag',
-      defaultValue: '[ 03 / REPRODUCIBLE BUILDS ]',
+      defaultValue: '03 · BUILD IT YOURSELF',
     },
     {
       name: 'buildTitle',
       type: 'text',
       label: 'Build Section Title',
-      defaultValue: 'Build your own binary.',
+      defaultValue: 'Your own exe in two commands.',
     },
     {
       name: 'buildDesc',
       type: 'textarea',
       label: 'Build Section Description',
-      defaultValue: 'The Norns compiles using native Windows developer tools (.NET Framework 4.8 via Roslyn). No Node.js, Python, or external package managers required for compilation.',
+      defaultValue: 'Windows 10 or 11, .NET Framework 4.8, Visual Studio Build Tools (Roslyn csc.exe), PowerShell 5.1 or later. No Node.js, Python or package manager.',
     },
     {
       type: 'row',
@@ -296,7 +299,7 @@ export const SourcePage: GlobalConfig = {
           name: 'buildTerminalTitle',
           type: 'text',
           label: 'Terminal Title',
-          defaultValue: 'Windows PowerShell · C:\\The Norns>',
+          defaultValue: 'BUILD',
           admin: { width: '50%' },
         },
         {
@@ -332,24 +335,35 @@ export const SourcePage: GlobalConfig = {
       ],
     },
 
+    list('requirements', 'Requirements list (beside the terminals)', X.requirements, 'Requirement'),
+    {
+      type: 'collapsible',
+      label: 'Terminal: check a download',
+      fields: [
+        text('checkTitle', 'Terminal title', X.checkTitle),
+        text('checkComment', 'Comment line', X.checkComment),
+        text('checkCommand', 'Command ({version} = latest version)', X.checkCommand),
+      ],
+    },
+
     // 5. MIT License
     {
       name: 'licenseTag',
       type: 'text',
       label: 'License Section Tag',
-      defaultValue: '[ 04 / OPEN SOURCE LICENSE ]',
+      defaultValue: '04 · LICENSE',
     },
     {
       name: 'licenseTitle',
       type: 'text',
       label: 'License Section Title',
-      defaultValue: 'Perpetual open-source freedom.',
+      defaultValue: 'MIT License.',
     },
     {
       name: 'licenseDesc',
       type: 'textarea',
       label: 'License Section Description',
-      defaultValue: 'Released under the permissive MIT License. You are free to inspect, modify, fork, and distribute.',
+      defaultValue: 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.',
     },
     {
       type: 'row',
@@ -365,7 +379,7 @@ export const SourcePage: GlobalConfig = {
           name: 'licenseStamp',
           type: 'text',
           label: 'Verification Stamp',
-          defaultValue: '✓ VERIFIED PERMISSIVE',
+          defaultValue: 'MIT',
           admin: { width: '50%' },
         },
       ],
@@ -374,7 +388,9 @@ export const SourcePage: GlobalConfig = {
       name: 'licenseText',
       type: 'textarea',
       label: 'Full License Legal Text',
-      defaultValue: `Copyright (c) 2026 The Norns contributors
+      defaultValue: `MIT License
+
+Copyright (c) 2026 The Norns contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -382,5 +398,6 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
     },
+    seo(X.seo),
   ],
 }

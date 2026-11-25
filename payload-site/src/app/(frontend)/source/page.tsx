@@ -1,15 +1,20 @@
 import type { Metadata } from 'next'
 import { SceneHub } from '@/components/site/SceneHub'
-import { Header, Key } from '@/components/site/ui'
+import { Key } from '@/components/site/ui'
+import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteFooter } from '@/components/site/SiteFooter'
-import { getLatestRelease, getSourcePage } from '@/lib/siteData'
+import { fill, getLatestRelease, getSourcePage, sourceExtra } from '@/lib/siteData'
 
-export const metadata: Metadata = { title: 'The Norns · Source & Build', description: 'What The Norns does and does not do, its C# source, how to build it yourself and check a download, and its MIT License.' }
+export async function generateMetadata(): Promise<Metadata> {
+  const x = sourceExtra(await getSourcePage())
+  return { title: x.seo.title, description: x.seo.description }
+}
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 const strip = (h?: string | null) => (h ? h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() : '')
-const pick = <T,>(arr: any[] | null | undefined, map: (x: any) => T, fb: T[]): T[] => (arr && arr.length ? arr.map(map) : fb)
+// A stored list wins, also an empty one; only a missing list (no data) takes the fallback.
+const pick = <T,>(arr: any[] | null | undefined, map: (x: any) => T, fb: T[]): T[] => (Array.isArray(arr) ? arr.map(map) : fb)
 
 // Every claim checked against the code on 24.11.2026 (FileAccess.Read; OpenProcess with
 // PROCESS_QUERY_LIMITED_INFORMATION only; no SendInput / keybd_event / mouse_event; network = GitHub Releases).
@@ -50,10 +55,10 @@ const BUILD_STEPS: [string, string][] = [
   ['# 4. Optional: run the self-tests', 'bin\\TheNorns.exe --selftest-dps selftest_output'],
 ]
 
-function Terminal({ title, steps }: { title: string; steps: [string, string][] }) {
+function Terminal({ title, badge, steps }: { title: string; badge: string; steps: [string, string][] }) {
   return (
     <div className="term">
-      <div className="term-bar"><span className="label">{title}</span><span className="label">POWERSHELL 5.1+</span></div>
+      <div className="term-bar"><span className="label">{title}</span><span className="label">{badge}</span></div>
       <div className="term-body">
         {steps.map(([c, cmd]) => (
           <div key={c}><span className="c">{c}</span><code>{cmd}</code></div>
@@ -66,27 +71,33 @@ function Terminal({ title, steps }: { title: string; steps: [string, string][] }
 export default async function Source() {
   const rel = await getLatestRelease()
   const sp = await getSourcePage()
-  const t = (k: string, fb: string) => strip(sp?.[k]) || fb
+  const t = (k: string, fb: string) => (typeof sp?.[k] === 'string' ? strip(sp[k]) : fb)
   const cards = pick(sp?.securityCards, (c) => [c.title, c.description, c.codeCallout || ''], CARDS)
   const modules = pick(sp?.modules, (m) => [m.moduleName, m.sourceFile, m.functionality], MODULES)
   const steps = pick<[string, string]>(sp?.buildSteps, (b) => [b.comment, b.command], BUILD_STEPS)
   const license = sp?.licenseText || MIT
+  const x = sourceExtra(sp)
+  const show = (k: string, fb = true) => (typeof sp?.[k] === 'boolean' ? sp[k] : fb)
   return (
     <SceneHub>
-      <Header active="source" version={rel.version} installerUrl={rel.installerUrl} />
+      <SiteHeader active="/source" />
       <main>
         <section className="page-head">
           <div className="wrap">
-            <span className="label">SOURCE &amp; BUILD</span>
+            <span className="label">{t('heroBadge', 'SOURCE & BUILD')}</span>
             <h1 className="display-l">{t('heroTitle', 'Read the code. Build it yourself.')}</h1>
             <p className="lead">{t('heroSubtitle', 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.')}</p>
-            <div className="keys"><Key primary icon="arrow" href="https://github.com/MadisonCatfish/the-norns">GitHub repository</Key><Key icon="down" href={rel.installerUrl}>Download {rel.version}</Key></div>
+            <div className="keys">
+              {show('heroPrimaryShow') && <Key primary icon="arrow" href={sp?.heroPrimaryUrl || sp?.githubRepoUrl || 'https://github.com/MadisonCatfish/the-norns'}>{t('heroPrimaryLabel', 'GitHub repository')}</Key>}
+              {show('heroSecondaryShow') && <Key icon="down" href={sp?.heroSecondaryUrl || rel.installerUrl}>{fill(t('heroSecondaryLabel', 'Download {version}'), rel)}</Key>}
+              {show('heroTertiaryShow', false) && sp?.heroTertiaryLabel && <Key href={sp?.heroTertiaryUrl || '#'}>{sp.heroTertiaryLabel}</Key>}
+            </div>
           </div>
         </section>
 
         <section className="section">
           <div className="wrap">
-            <div className="head"><span className="label">01 · WHAT IT DOES AND DOES NOT DO</span><h2 className="display-m">{t('securityTitle', 'Passive by design. Every line can be checked.')}</h2></div>
+            <div className="head"><span className="label">{t('securityTag', '01 · WHAT IT DOES AND DOES NOT DO')}</span><h2 className="display-m">{t('securityTitle', 'Passive by design. Every line can be checked.')}</h2></div>
             <div className="src-cards">
               {cards.map(([ct, d, code]) => (
                 <div key={ct} className="src-card"><b className="tick">✓</b><h3>{ct}</h3><p>{d}</p>{code && <code>{code}</code>}</div>
@@ -97,7 +108,7 @@ export default async function Source() {
 
         <section className="section">
           <div className="wrap">
-            <div className="head"><span className="label">02 · CODE</span><h2 className="display-m">{t('archTitle', 'One small C# codebase. No packages.')}</h2><p>{t('archDesc', 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.')}</p></div>
+            <div className="head"><span className="label">{t('archTag', '02 · CODE')}</span><h2 className="display-m">{t('archTitle', 'One small C# codebase. No packages.')}</h2><p>{t('archDesc', 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.')}</p></div>
             <table className="src-table">
               <thead><tr><th>AREA</th><th>FILES</th><th>WHAT IT DOES</th></tr></thead>
               <tbody>{modules.map(([a, f, d]) => <tr key={a}><td>{a}</td><td className="files">{f}</td><td>{d}</td></tr>)}</tbody>
@@ -108,24 +119,24 @@ export default async function Source() {
         <section className="section" id="build">
           <div className="wrap two-col">
             <div>
-              <div className="head"><span className="label">03 · BUILD IT YOURSELF</span><h2 className="display-m">{t('buildTitle', 'Your own exe in two commands.')}</h2></div>
-              <ul className="reqs">{['Windows 10 or 11', '.NET Framework 4.8', 'Visual Studio Build Tools (Roslyn csc.exe)', 'PowerShell 5.1 or later', 'No Node.js, Python or package manager'].map((r) => <li key={r}>{r}</li>)}</ul>
+              <div className="head"><span className="label">{t('buildTag', '03 · BUILD IT YOURSELF')}</span><h2 className="display-m">{t('buildTitle', 'Your own exe in two commands.')}</h2></div>
+              <ul className="reqs">{x.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
             </div>
             <div className="terms">
-              <Terminal title="BUILD" steps={steps} />
-              <Terminal title="CHECK A DOWNLOAD" steps={[['# Compare the hash with the SHA-256 in the release notes', 'Get-FileHash .\\TheNorns-Setup-1.7.0.exe -Algorithm SHA256']]} />
+              <Terminal title={t('buildTerminalTitle', 'BUILD')} badge={t('buildBadge', 'POWERSHELL 5.1+')} steps={steps} />
+              <Terminal title={x.checkTitle} badge={t('buildBadge', 'POWERSHELL 5.1+')} steps={[[x.checkComment, fill(x.checkCommand, rel)]]} />
             </div>
           </div>
         </section>
 
         <section className="section" id="license">
           <div className="wrap two-col">
-            <div className="head"><span className="label">04 · LICENSE</span><h2 className="display-m">{t('licenseTitle', 'MIT License.')}</h2><p>{t('licenseDesc', 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.')}</p></div>
+            <div className="head"><span className="label">{t('licenseTag', '04 · LICENSE')}</span><h2 className="display-m">{t('licenseTitle', 'MIT License.')}</h2><p>{t('licenseDesc', 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.')}</p></div>
             <pre className="license">{license}</pre>
           </div>
         </section>
       </main>
-      <SiteFooter installerUrl={rel.installerUrl} portableUrl={rel.portableUrl} />
+      <SiteFooter />
     </SceneHub>
   )
 }

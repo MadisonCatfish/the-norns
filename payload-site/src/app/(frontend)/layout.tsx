@@ -1,5 +1,7 @@
 import React from 'react'
 import type { Metadata } from 'next'
+import { draftMode } from 'next/headers'
+import { LivePreviewListener } from '@/components/site/LivePreviewListener'
 import './styles.css'
 
 export const metadata: Metadata = {
@@ -38,14 +40,18 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { isEnabled: preview } = await draftMode()
   return (
     <html lang="en">
       <head>
         <link rel="preload" href="/assets/fonts/NotoSans.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/assets/fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        {preview && <LivePreviewListener />}
+      </body>
     </html>
   )
 }

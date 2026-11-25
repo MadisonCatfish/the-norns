@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
 import { SceneHub } from '@/components/site/SceneHub'
-import { Header } from '@/components/site/ui'
+import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SuggestForm } from '@/components/site/SuggestForm'
-import { getLatestRelease, getRoadmap } from '@/lib/siteData'
+import { getLatestRelease, getRoadmap, getRoadmapPage } from '@/lib/siteData'
 
-export const metadata: Metadata = { title: 'The Norns · Roadmap', description: 'What is released, what is planned and what was cancelled in The Norns. Suggest the next feature.' }
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getRoadmapPage()
+  return { title: t.seo.title, description: t.seo.description }
+}
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
@@ -38,19 +41,20 @@ function Rows({ items, kind }: { items: [string, string][]; kind: 'rel' | 'plan'
 
 export default async function Roadmap() {
   const rel = await getLatestRelease()
+  const t = await getRoadmapPage()
   const { released: RELEASED, planned: PLANNED, cancelled: CANCELLED } = await getRoadmap({ released: RELEASED_FB, planned: PLANNED_FB, cancelled: CANCELLED_FB })
   const total = RELEASED.length + PLANNED.length
   const pct = Math.round((RELEASED.length / total) * 100)
   const half = Math.ceil(RELEASED.length / 2)
   return (
     <SceneHub>
-      <Header active="roadmap" version={rel.version} installerUrl={rel.installerUrl} />
+      <SiteHeader active="/roadmap" />
       <main>
         <section className="page-head">
           <div className="wrap">
-            <span className="label">ROADMAP</span>
-            <h1 className="display-l">What&apos;s shipped. What&apos;s next.</h1>
-            <p className="lead">Every feature of The Norns in one list. Ideas for the next ones are welcome, see the form below.</p>
+            <span className="label">{t.label}</span>
+            <h1 className="display-l">{t.title}</h1>
+            <p className="lead">{t.lead}</p>
             <div className="progress">
               <div className="progress-top"><span className="title">{RELEASED.length} of {total} planned features released</span><b>{pct} %</b></div>
               <div className="bar"><i style={{ width: `${pct}%` }} /></div>
@@ -78,16 +82,16 @@ export default async function Roadmap() {
         <section className="suggest" id="suggest">
           <div className="wrap suggest-grid">
             <div className="suggest-head">
-              <span className="label">SUGGEST A FEATURE</span>
-              <h2 className="display-m">Missing something in your fleet?</h2>
-              <p>Tell us what The Norns should show or count next. Every message is read; good ideas go onto this roadmap.</p>
-              <p className="mailto"><span className="label">OR WRITE TO</span><a href="mailto:thenorns.support@proton.me">thenorns.support@proton.me</a></p>
+              <span className="label">{t.suggestLabel}</span>
+              <h2 className="display-m">{t.suggestTitle}</h2>
+              <p>{t.suggestText}</p>
+              <p className="mailto"><span className="label">OR WRITE TO</span><a href={`mailto:${t.email}`}>{t.email}</a></p>
             </div>
-            <SuggestForm />
+            <SuggestForm to={t.email} />
           </div>
         </section>
       </main>
-      <SiteFooter installerUrl={rel.installerUrl} portableUrl={rel.portableUrl} />
+      <SiteFooter />
     </SceneHub>
   )
 }
