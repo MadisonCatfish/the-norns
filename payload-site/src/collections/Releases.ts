@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { contentAccess } from '../access/roles'
 
 export const Releases: CollectionConfig = {
   slug: 'releases',
@@ -11,9 +12,7 @@ export const Releases: CollectionConfig = {
     useAsTitle: 'version',
     defaultColumns: ['version', 'isLatest', '_status', 'publishedAt'],
   },
-  access: {
-    read: () => true,
-  },
+  access: contentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,

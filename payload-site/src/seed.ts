@@ -23,7 +23,7 @@ async function seed() {
     } else {
       await payload.create({
         collection: 'users',
-        data: { email: adminEmail, password: adminPassword },
+        data: { email: adminEmail, password: adminPassword, role: 'admin' },
       })
       console.log(`✓ Admin user created: ${adminEmail}`)
     }

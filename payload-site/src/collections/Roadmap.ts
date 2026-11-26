@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { contentAccess } from '../access/roles'
 
 export const Roadmap: CollectionConfig = {
   slug: 'roadmap',
@@ -11,9 +12,7 @@ export const Roadmap: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['order', 'title', 'itemStatus', 'statusLabel', '_status'],
   },
-  access: {
-    read: () => true,
-  },
+  access: contentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,

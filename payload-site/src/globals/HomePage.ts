@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 import { HOME as H } from '../content/defaults'
 import { area, cards, check, list, seo, text, VERSION_NOTE } from './fields'
+import { globalContentAccess } from '../access/roles'
 
 // Every text block of the home page, one tab per section (in page order). The figures themselves
 // (Three.js scenes, SVG art, the three clips) stay in code.
@@ -11,7 +12,7 @@ export const HomePage: GlobalConfig = {
     group: 'Pages',
     description: 'Text of every home page section. Live Preview shows the change before you publish.',
   },
-  access: { read: () => true },
+  access: globalContentAccess,
   versions: { drafts: { autosave: { interval: 800 } }, max: 30 },
   fields: [
     {

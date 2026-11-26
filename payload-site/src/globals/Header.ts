@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 import { HEADER as D } from '../content/defaults'
+import { globalContentAccess } from '../access/roles'
 
 // The one header of every page. Field names are the old ones (same DB columns); defaults are the current site.
 export const Header: GlobalConfig = {
@@ -9,9 +10,7 @@ export const Header: GlobalConfig = {
     group: 'Site & Navigation',
     description: 'The header of every page. A link whose URL is the current page (/roadmap, /source) is lit.',
   },
-  access: {
-    read: () => true,
-  },
+  access: globalContentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     max: 30,

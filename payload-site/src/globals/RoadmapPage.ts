@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 import { ROADMAP_PAGE as R } from '../content/defaults'
 import { area, seo, text } from './fields'
+import { globalContentAccess } from '../access/roles'
 
 // The page text around the roadmap list. The features themselves are the Roadmap Items collection.
 export const RoadmapPage: GlobalConfig = {
@@ -10,7 +11,7 @@ export const RoadmapPage: GlobalConfig = {
     group: 'Pages',
     description: 'Page text. The list comes from Roadmap Items: Completed / In Progress = Released, Planned / Needs Research = Planned, Cancelled = Cancelled. Items titled "Release x.y.z" are not shown.',
   },
-  access: { read: () => true },
+  access: globalContentAccess,
   versions: { drafts: { autosave: { interval: 800 } }, max: 30 },
   fields: [
     text('label', 'Small label', R.label),

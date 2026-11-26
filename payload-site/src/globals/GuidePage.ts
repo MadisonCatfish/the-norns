@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 import { GUIDE as G, GUIDE_FIGURES } from '../content/guide'
 import { area, list, seo, text, VERSION_NOTE } from './fields'
+import { globalContentAccess } from '../access/roles'
 
 // /guide: how the app works, one section per module. Each section's picture is chosen by `figure`.
 export const GuidePage: GlobalConfig = {
@@ -10,7 +11,7 @@ export const GuidePage: GlobalConfig = {
     group: 'Pages',
     description: 'The /guide page. Anchor = the link target (/guide#anchor), used by the home page links.',
   },
-  access: { read: () => true },
+  access: globalContentAccess,
   versions: { drafts: { autosave: { interval: 800 } }, max: 30 },
   fields: [
     {

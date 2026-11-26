@@ -1,13 +1,18 @@
 import type { GlobalConfig } from 'payload'
+import { anyone, isAdmin, isAdminField, isAdminUser } from '../access/roles'
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: 'Site Settings',
   admin: {
     group: 'Site & Navigation',
+    hidden: ({ user }) => !isAdminUser(user as any),
   },
+  // Admin only: it holds the deploy settings. Public reads see the other fields.
   access: {
-    read: () => true,
+    read: anyone,
+    update: isAdmin,
+    readVersions: isAdmin,
   },
   versions: {
     drafts: true,
@@ -198,6 +203,7 @@ export const SiteSettings: GlobalConfig = {
     },
     {
       name: 'cloudflareDeployHook',
+      access: { read: isAdminField, create: isAdminField, update: isAdminField },
       type: 'text',
       label: 'Cloudflare Pages Deploy Hook URL',
       admin: {
@@ -206,6 +212,7 @@ export const SiteSettings: GlobalConfig = {
     },
     {
       name: 'autoDeployOnSave',
+      access: { read: isAdminField, create: isAdminField, update: isAdminField },
       type: 'checkbox',
       label: 'Auto-Deploy to Cloudflare Pages on Content Publish',
       defaultValue: false,

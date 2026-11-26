@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { contentAccess } from '../access/roles'
 
 export const FAQ: CollectionConfig = {
   slug: 'faq',
@@ -11,9 +12,7 @@ export const FAQ: CollectionConfig = {
     useAsTitle: 'question',
     defaultColumns: ['order', 'question', '_status'],
   },
-  access: {
-    read: () => true,
-  },
+  access: contentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     maxPerDoc: 20,

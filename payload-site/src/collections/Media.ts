@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { contentAccess } from '../access/roles'
 
 // Images and clips for the site, sorted into folders (Media → Folders).
 // Files are kept by the storage adapter in payload.config.ts (Vercel Blob when BLOB_READ_WRITE_TOKEN is set);
@@ -10,9 +11,7 @@ export const Media: CollectionConfig = {
     group: 'Releases & Media',
     defaultColumns: ['filename', 'alt', 'mimeType', 'filesize', 'updatedAt'],
   },
-  access: {
-    read: () => true,
-  },
+  access: contentAccess,
   folders: true,
   fields: [
     {

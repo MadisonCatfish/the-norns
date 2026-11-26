@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
+import { isAdminUser } from '@/access/roles'
 
 export async function POST(req: Request) {
   try {
@@ -9,6 +10,7 @@ export async function POST(req: Request) {
     // (env CLOUDFLARE_DEPLOY_ENABLED=true): the Cloudflare git build still uses an old branch.
     const { user } = await payload.auth({ headers: req.headers })
     if (!user) return NextResponse.json({ success: false, message: 'Log in to the admin first.' }, { status: 401 })
+    if (!isAdminUser(user as any)) return NextResponse.json({ success: false, message: 'Only an admin can deploy.' }, { status: 403 })
     if (process.env.CLOUDFLARE_DEPLOY_ENABLED !== 'true') {
       return NextResponse.json(
         { success: false, message: 'The Cloudflare deploy hook is off for this deployment. Publish updates the Vercel site; the-norns.com is updated by build-pages + wrangler.' },

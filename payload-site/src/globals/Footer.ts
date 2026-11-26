@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 import { FOOTER as D } from '../content/defaults'
+import { globalContentAccess } from '../access/roles'
 
 // The one footer of every page (its ECG graph is in code). Field names are the old ones (same DB columns).
 export const Footer: GlobalConfig = {
@@ -9,9 +10,7 @@ export const Footer: GlobalConfig = {
     group: 'Site & Navigation',
     description: 'The footer of every page. In a link URL, {installer} and {portable} become the latest release downloads.',
   },
-  access: {
-    read: () => true,
-  },
+  access: globalContentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     max: 30,

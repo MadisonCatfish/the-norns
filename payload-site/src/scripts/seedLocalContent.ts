@@ -69,7 +69,7 @@ await p.updateGlobal({ slug: 'footer', data: { ...FOOTER, _status: 'published' }
 
 const email = process.env.PAYLOAD_ADMIN_EMAIL, password = process.env.PAYLOAD_ADMIN_PASSWORD
 if (email && password && !(await p.find({ collection: 'users', where: { email: { equals: email } } })).docs.length) {
-  await p.create({ collection: 'users', data: { email, password } as any })
+  await p.create({ collection: 'users', data: { email, password, role: 'admin' } as any })
   console.log('local test admin created (see .env)')
 }
 console.log(`local content: faq ${faq.length}, roadmap ${roadmap.length}, releases ${releases.length}, source page + header + footer`)

@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 import { SOURCE_EXTRA as X } from '../content/defaults'
 import { list, seo, text } from './fields'
+import { globalContentAccess } from '../access/roles'
 
 export const SourcePage: GlobalConfig = {
   slug: 'source-page',
@@ -9,9 +10,7 @@ export const SourcePage: GlobalConfig = {
     group: 'Pages',
     description: 'Text of the /source page. Live Preview shows the change before you publish.',
   },
-  access: {
-    read: () => true,
-  },
+  access: globalContentAccess,
   versions: {
     drafts: { autosave: { interval: 800 } },
     max: 30,

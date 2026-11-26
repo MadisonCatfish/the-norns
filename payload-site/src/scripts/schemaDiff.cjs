@@ -6,7 +6,8 @@ const { Client } = require(path.join(__dirname, '../../node_modules/pg'))
 const [, , schemaFile, outFile] = process.argv
 const env = fs.readFileSync(path.join(__dirname, '../../.env.production.local'), 'utf8')
 const uri = (env.match(/^DATABASE_URI=["']?([^"'\r\n]+)/m) || [])[1]
-const stmts = fs.readFileSync(schemaFile, 'utf8').split(/;\s*\n/).map((s) => s.replace(/;+\s*$/, '').trim()).filter(Boolean)
+// Drop any log lines (Payload's logger writes to stdout) before the first statement, else it is not parsed.
+const stmts = fs.readFileSync(schemaFile, 'utf8').replace(/^[\s\S]*?(?=^CREATE )/m, '').split(/;\s*\n/).map((s) => s.replace(/;+\s*$/, '').trim()).filter(Boolean)
 
 ;(async () => {
   const c = new Client({ connectionString: uri, ssl: { rejectUnauthorized: false } })
