@@ -8,6 +8,7 @@ import {
   Key, Clip, HeroGrid, FigStandard, FigCompetition, Plates,
   TuningSketch, LogCode, SiteCounter, MoreTabs, PassiveArt,
 } from '@/components/site/ui'
+import { Rich } from '@/components/site/Rich'
 
 const FAQ_FALLBACK: [string, string][] = [
   ['Which Windows versions does it run on?', 'Windows 10 and 11. It needs .NET Framework 4.8, which Windows 10 and 11 already include.'],
@@ -69,7 +70,7 @@ export default async function Home() {
                 {x.kind === 'tuning'
                   ? <div className="render render-sketch"><TuningSketch /></div>
                   : <div className="render"><Clip name={x.kind} label={CLIP_LABEL[x.kind] || x.label} /></div>}
-                <figcaption><span className={'label' + (x.accent ? ' accent' : '')}>{x.label}</span>{x.caption}</figcaption>
+                <figcaption><span className={'label' + (x.accent ? ' accent' : '')}>{x.label}</span><Rich value={x.caption} inline /></figcaption>
               </figure>
             ))}
           </div>
@@ -80,7 +81,7 @@ export default async function Home() {
           <div className="wrap">
             <div className="head split">
               <div><span className="label">{h.telemetry.label}</span><h2 className="display-l">{h.telemetry.title}</h2></div>
-              <div><p className="body">{h.telemetry.body}</p>{h.telemetry.linkLabel && <a className="more-link" href={h.telemetry.linkUrl}>{h.telemetry.linkLabel}</a>}</div>
+              <div><Rich value={h.telemetry.body} className="body" />{h.telemetry.linkLabel && <a className="more-link" href={h.telemetry.linkUrl}>{h.telemetry.linkLabel}</a>}</div>
             </div>
             <div className="telemetry">
               <LogCode />
@@ -95,7 +96,7 @@ export default async function Home() {
           <div className="wrap">
             <div className="head split">
               <div><span className="label">{h.modes.label}</span><h2 className="display-l">{h.modes.title}</h2></div>
-              <div><p className="body">{h.modes.body}</p>{h.modes.linkLabel && <a className="more-link" href={h.modes.linkUrl}>{h.modes.linkLabel}</a>}</div>
+              <div><Rich value={h.modes.body} className="body" />{h.modes.linkLabel && <a className="more-link" href={h.modes.linkUrl}>{h.modes.linkLabel}</a>}</div>
             </div>
             <div className="modes">
               <div className="mode-card">
@@ -144,7 +145,7 @@ export default async function Home() {
             <div className="stats">
               <ol className="steps">
                 {h.statistics.steps.map((x, i) => (
-                  <li key={i} className={i === 0 ? 'on' : ''}><em>{String(i + 1).padStart(2, '0')}</em><div><b>{x.title}</b><p>{x.text}</p></div></li>
+                  <li key={i} className={i === 0 ? 'on' : ''}><em>{String(i + 1).padStart(2, '0')}</em><div><b>{x.title}</b><Rich value={x.text} /></div></li>
                 ))}
               </ol>
               <div className="stat-scene">
@@ -180,7 +181,7 @@ export default async function Home() {
                   {i === 0 && <Plates kind="titan" />}
                   {i === 1 && <Plates kind="dread" />}
                   {i === 2 && <Plates kind="commander"><span className="badge">★ 3</span></Plates>}
-                  <h3>{x.title}</h3><p>{x.text}</p>
+                  <h3>{x.title}</h3><Rich value={x.text} />
                 </figure>
               ))}
             </div>
@@ -196,7 +197,7 @@ export default async function Home() {
             </div>
             <div className="trust">
               {h.passive.cards.slice(0, 3).map((x, i) => (
-                <div key={i}><PassiveArt kind={(['log', 'keys', 'chip'] as const)[i]} /><h3>{x.title}</h3><p>{x.text}</p></div>
+                <div key={i}><PassiveArt kind={(['log', 'keys', 'chip'] as const)[i]} /><h3>{x.title}</h3><Rich value={x.text} /></div>
               ))}
             </div>
           </div>
@@ -223,7 +224,7 @@ export default async function Home() {
             <div className="head row"><h2 className="display-l">{h.changelog.title}</h2>{h.changelog.linkLabel && <a className="more-link" href={h.changelog.linkUrl}>{h.changelog.linkLabel}</a>}</div>
             <ol className="timeline">
               {h.changelog.items.map((x, i) => (
-                <li key={x.title + i} className={i === 0 ? 'on' : ''}><i /><b>{x.title}</b><p>{x.text}</p><span className="label">{x.date}</span></li>
+                <li key={x.title + i} className={i === 0 ? 'on' : ''}><i /><b>{x.title}</b><Rich value={x.text} /><span className="label">{x.date}</span></li>
               ))}
             </ol>
           </div>
@@ -232,10 +233,10 @@ export default async function Home() {
         {/* FAQ (the live site's questions; the network answers brought up to date with one-click update) */}
         <section className="section" id="faq">
           <div className="wrap faq-wrap">
-            <div className="head"><span className="label">{h.faq.label}</span><h2 className="display-l">{h.faq.title}</h2><p>{h.faq.intro} {h.faq.linkLabel && <a className="more-link inline" href={h.faq.linkUrl}>{h.faq.linkLabel}</a>}</p></div>
+            <div className="head"><span className="label">{h.faq.label}</span><h2 className="display-l">{h.faq.title}</h2><p><Rich value={h.faq.intro} inline /> {h.faq.linkLabel && <a className="more-link inline" href={h.faq.linkUrl}>{h.faq.linkLabel}</a>}</p></div>
             <div className="faq">
               {FAQ.map(([q, a], i) => (
-                <details key={q} open={i === 0}><summary>{q}<i /></summary><p>{a}</p></details>
+                <details key={q} open={i === 0}><summary>{q}<i /></summary><Rich value={a} /></details>
               ))}
             </div>
           </div>

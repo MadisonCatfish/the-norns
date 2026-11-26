@@ -6,6 +6,7 @@ import { SiteFooter } from '@/components/site/SiteFooter'
 import { HeroGrid, Key } from '@/components/site/ui'
 import { GuideFigure, GuideIndex, WarpField } from '@/components/site/guide'
 import { fill, getGuide, getLatestRelease } from '@/lib/siteData'
+import { Rich } from '@/components/site/Rich'
 
 export async function generateMetadata(): Promise<Metadata> {
   const g = await getGuide()
@@ -34,7 +35,7 @@ export default async function Guide() {
           <div className="wrap hero-content">
             <span className="label">{g.label}</span>
             <h1 className="display-l g-title">{g.title}</h1>
-            <p className="lead">{g.lead}</p>
+            <Rich value={g.lead} className="lead" />
             <div className="g-meta">{g.meta.map((m) => <span key={m} className="label">{f(m)}</span>)}</div>
           </div>
         </section>
@@ -51,12 +52,12 @@ export default async function Guide() {
                 <div className="g-head">
                   <div className="g-label"><span className="label">{s.label}</span>{s.tag && <span className="label accent g-tag">{s.tag}</span>}</div>
                   <h2 className="g-h2">{s.title}</h2>
-                  <p className="g-lead">{s.lead}</p>
+                  <Rich value={s.lead} className="g-lead" />
                 </div>
                 <GuideFigure kind={s.figure} n={i + 1} caption={shortName(s.label).toUpperCase()} />
                 {s.facts.length > 0 && (
                   <dl className="g-facts">
-                    {s.facts.map((x, j) => <div key={x.key + j}><dt className="label">{x.key}</dt><dd>{x.text}</dd></div>)}
+                    {s.facts.map((x, j) => <div key={x.key + j}><dt className="label">{x.key}</dt><Rich value={x.text} as="dd" /></div>)}
                   </dl>
                 )}
                 {s.plus.length > 0 && (
@@ -69,7 +70,7 @@ export default async function Guide() {
               <span className="label">{g.glossaryLabel}</span>
               <h2 className="g-h2">{g.glossaryTitle}</h2>
               <dl>
-                {g.glossary.map((x) => <div key={x.term}><dt>{x.term}</dt><dd>{x.text}</dd></div>)}
+                {g.glossary.map((x) => <div key={x.term}><dt>{x.term}</dt><Rich value={x.text} as="dd" /></div>)}
               </dl>
             </section>
           </div>

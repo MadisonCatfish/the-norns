@@ -5,6 +5,7 @@ import { dotGridView } from './scenes/dotgrid'
 import { standardView, competitionView } from './scenes/modes'
 import { platesView } from './scenes/plates'
 import { tuningSvg, logSvg, keysSvg, chipSvg } from './svg'
+import { Rich } from './Rich'
 
 /* ---------- Header: transparent at the top, glass once the page scrolls (text from the Header global) ---------- */
 export type HeaderData = {
@@ -178,7 +179,7 @@ export function MoreTabs({ tabs }: { tabs: MoreTab[] }) {
       </div>
       <div className="more-pane">
         <div className="more-text">
-          {t && (<><span className={'label' + (t.accent ? ' accent' : '')}>{t.label}</span><p>{t.text}</p></>)}
+          {t && (<><span className={'label' + (t.accent ? ' accent' : '')}>{t.label}</span><Rich value={t.text} /></>)}
         </div>
         <div className="more-art"><Art /></div>
       </div>

@@ -2,6 +2,7 @@ import type { GlobalConfig } from 'payload'
 import { HOME as H } from '../content/defaults'
 import { area, cards, check, list, seo, text, VERSION_NOTE } from './fields'
 import { globalContentAccess } from '../access/roles'
+import { rich, richRows } from './editors'
 
 // Every text block of the home page, one tab per section (in page order). The figures themselves
 // (Three.js scenes, SVG art, the three clips) stay in code.
@@ -39,7 +40,7 @@ export const HomePage: GlobalConfig = {
               type: 'array',
               label: 'Showcase (3 frames under the hero)',
               labels: { singular: 'Frame', plural: 'Frames' },
-              defaultValue: H.hero.showcase,
+              defaultValue: richRows(H.hero.showcase, ['caption']),
               fields: [
                 {
                   type: 'row',
@@ -60,7 +61,7 @@ export const HomePage: GlobalConfig = {
                     check('accent', 'Yellow label'),
                   ],
                 },
-                area('caption', 'Caption'),
+                rich('caption', 'Caption', undefined, { kind: 'inline' }),
               ],
             },
           ],
@@ -71,7 +72,7 @@ export const HomePage: GlobalConfig = {
           fields: [
             text('label', 'Section label', H.telemetry.label),
             text('title', 'Title', H.telemetry.title),
-            area('body', 'Text', H.telemetry.body),
+            rich('body', 'Text', H.telemetry.body),
             { type: 'row', fields: [text('linkLabel', 'Link text', H.telemetry.linkLabel), text('linkUrl', 'Link URL', H.telemetry.linkUrl)] },
           ],
         },
@@ -81,7 +82,7 @@ export const HomePage: GlobalConfig = {
           fields: [
             text('label', 'Section label', H.modes.label),
             text('title', 'Title', H.modes.title),
-            area('body', 'Text', H.modes.body),
+            rich('body', 'Text', H.modes.body),
             { type: 'row', fields: [text('linkLabel', 'Link text', H.modes.linkLabel), text('linkUrl', 'Link URL', H.modes.linkUrl)] },
             { type: 'row', fields: [text('standardTitle', 'Card 2.1 title', H.modes.standardTitle), text('standardModule', 'Card 2.1 module label', H.modes.standardModule)] },
             { type: 'row', fields: [text('competitionTitle', 'Card 2.2 title', H.modes.competitionTitle), text('competitionModule', 'Card 2.2 module label', H.modes.competitionModule)] },
@@ -133,11 +134,11 @@ export const HomePage: GlobalConfig = {
               type: 'array',
               label: 'Tabs',
               labels: { singular: 'Tab', plural: 'Tabs' },
-              defaultValue: H.more.tabs,
+              defaultValue: richRows(H.more.tabs, ['text']),
               admin: { description: 'Order matters: 1 = Tuning art, 2 = Warp display, 3 = Carousel art, 4 = Compact art.' },
               fields: [
                 { type: 'row', fields: [text('name', 'Tab name'), text('label', 'Small label'), check('accent', 'Yellow label')] },
-                area('text', 'Text'),
+                rich('text', 'Text', undefined, { kind: 'inline' }),
               ],
             },
             text('plusTitle', '"+" list title', H.more.plusTitle),
@@ -155,10 +156,10 @@ export const HomePage: GlobalConfig = {
               type: 'array',
               label: 'Entries (newest first; the first one is lit)',
               labels: { singular: 'Entry', plural: 'Entries' },
-              defaultValue: H.changelog.items,
+              defaultValue: richRows(H.changelog.items, ['text']),
               fields: [
                 { type: 'row', fields: [text('title', 'Title'), text('date', 'Date (dd.mm.yyyy)')] },
-                area('text', 'Text'),
+                rich('text', 'Text', undefined, { kind: 'inline' }),
               ],
             },
           ],
@@ -170,7 +171,7 @@ export const HomePage: GlobalConfig = {
           fields: [
             text('label', 'Section label', H.faq.label),
             text('title', 'Title', H.faq.title),
-            text('intro', 'Line under the title', H.faq.intro),
+            rich('intro', 'Line under the title', H.faq.intro, { kind: 'inline' }),
             { type: 'row', fields: [text('linkLabel', 'Link text', H.faq.linkLabel), text('linkUrl', 'Link URL', H.faq.linkUrl)] },
           ],
         },

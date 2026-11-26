@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { contentAccess } from '../access/roles'
+import { bodyEditor } from '../globals/editors'
 
 export const FAQ: CollectionConfig = {
   slug: 'faq',
@@ -26,7 +27,8 @@ export const FAQ: CollectionConfig = {
     },
     {
       name: 'answer',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       required: true,
       label: 'Answer',
     },

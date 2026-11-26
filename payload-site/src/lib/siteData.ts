@@ -6,6 +6,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { FOOTER, HEADER, HOME, ROADMAP_PAGE, SOURCE_EXTRA } from '@/content/defaults'
 import { GUIDE } from '@/content/guide'
+import { isEmptyRich, isLexical } from '@/lib/lexical'
 
 export type Release = { version: string; installerUrl: string; portableUrl: string; githubUrl: string }
 const FALLBACK: Release = {
@@ -43,7 +44,8 @@ export function merge<T>(def: T, val: any): T {
     return out
   }
   if (typeof def === 'boolean') return (typeof val === 'boolean' ? val : def) as T
-  if (typeof def === 'string') return (typeof val === 'string' ? val : def) as T
+  // A rich text field (Lexical JSON) stands in for a string default; the page renders both with <Rich>.
+  if (typeof def === 'string') return (typeof val === 'string' || isLexical(val) ? val : def) as T
   return (val ?? def) as T
 }
 
@@ -107,12 +109,12 @@ export function sourceExtra(sp: any) {
   return merge(SOURCE_EXTRA, sp)
 }
 
-export async function getFaq(fallback: [string, string][]): Promise<[string, string][]> {
+export async function getFaq(fallback: [string, string][]): Promise<[string, unknown][]> {
   try {
     const p = await payload()
     const draft = await isDraft()
     const docs = (await p.find({ collection: 'faq', where: live(draft), sort: 'order', limit: 100, draft, overrideAccess: draft, depth: 0 })).docs as any[]
-    const items = docs.filter((d) => d.question && d.answer).map((d) => [String(d.question), String(d.answer)] as [string, string])
+    const items = docs.filter((d) => d.question && !isEmptyRich(d.answer)).map((d) => [String(d.question), d.answer] as [string, unknown])
     return items.length ? items : fallback
   } catch (e) {
     fail('faq', e)

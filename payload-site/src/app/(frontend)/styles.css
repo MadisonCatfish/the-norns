@@ -328,3 +328,21 @@ figcaption { display: flex; flex-direction: column; gap: 8px; font-size: 14px; l
 
 /* Live Preview (draft mode only) */
 .preview-band { position: fixed; right: 12px; bottom: 12px; z-index: 1000; padding: 6px 10px; border-radius: 3px; background: var(--accent, #f5e60a); color: #0b0b0c; font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: .08em; text-decoration: none; }
+
+/* rich text (Payload Lexical): one paragraph looks like the old plain text; more blocks get a flow */
+.rt > * + * { margin-top: .75em; }
+.rt ul > li, .rt ol > li { position: relative; padding-left: 1.4em; }
+.rt ul > li + li, .rt ol > li + li { margin-top: .35em; }
+.rt ul > li::before { content: '+'; position: absolute; left: 0; color: var(--fg-3); font-family: var(--mono); }
+.rt ol { counter-reset: rt; }
+.rt ol > li { counter-increment: rt; }
+.rt ol > li::before { content: counter(rt, decimal-leading-zero); position: absolute; left: 0; color: var(--fg-3); font-family: var(--mono); font-size: .8em; top: .15em; }
+.rt li > ul, .rt li > ol { margin-top: .35em; }
+.rt h2, .rt h3, .rt h4 { color: var(--fg); font-weight: 500; line-height: 1.3; }
+.rt blockquote { padding-left: 1em; border-left: 2px solid var(--line-3); color: var(--fg-2); }
+.rt img { max-width: 100%; height: auto; border-radius: 3px; }
+.rt-link { text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; transition: color .2s, text-decoration-color .2s; }
+.rt-link:hover { color: var(--accent); text-decoration-color: currentColor; }
+.inverse .rt-link:hover { color: inherit; text-decoration-color: currentColor; }
+.rt-code { font-family: var(--mono); font-size: .9em; }
+.inverse .rt ul > li::before, .inverse .rt ol > li::before { color: inherit; opacity: .6; }

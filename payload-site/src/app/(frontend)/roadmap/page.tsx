@@ -4,6 +4,7 @@ import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SuggestForm } from '@/components/site/SuggestForm'
 import { getLatestRelease, getRoadmap, getRoadmapPage } from '@/lib/siteData'
+import { Rich } from '@/components/site/Rich'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getRoadmapPage()
@@ -54,7 +55,7 @@ export default async function Roadmap() {
           <div className="wrap">
             <span className="label">{t.label}</span>
             <h1 className="display-l">{t.title}</h1>
-            <p className="lead">{t.lead}</p>
+            <Rich value={t.lead} className="lead" />
             <div className="progress">
               <div className="progress-top"><span className="title">{RELEASED.length} of {total} planned features released</span><b>{pct} %</b></div>
               <div className="bar"><i style={{ width: `${pct}%` }} /></div>
@@ -84,7 +85,7 @@ export default async function Roadmap() {
             <div className="suggest-head">
               <span className="label">{t.suggestLabel}</span>
               <h2 className="display-m">{t.suggestTitle}</h2>
-              <p>{t.suggestText}</p>
+              <Rich value={t.suggestText} />
               <p className="mailto"><span className="label">OR WRITE TO</span><a href={`mailto:${t.email}`}>{t.email}</a></p>
             </div>
             <SuggestForm to={t.email} />

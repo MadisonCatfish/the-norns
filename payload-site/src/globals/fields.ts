@@ -1,4 +1,5 @@
 import type { Field } from 'payload'
+import { rich, richRows } from './editors'
 
 // Small builders so the page globals read like the page. Every field starts with the site's current text.
 export const text = (name: string, label: string, defaultValue?: string, description?: string): Field => ({
@@ -25,11 +26,11 @@ export const cards = (name: string, label: string, items: { title: string; text:
   type: 'array',
   label,
   labels: { singular: 'Card', plural: label },
-  defaultValue: items,
+  defaultValue: richRows(items, ['text']),
   ...(note ? { admin: { description: note } } : {}),
   fields: [
     { name: 'title', type: 'text', required: true, label: 'Title' },
-    { name: 'text', type: 'textarea', required: true, label: 'Text' },
+    rich('text', 'Text', undefined, { required: true, kind: 'inline' }),
   ],
 })
 

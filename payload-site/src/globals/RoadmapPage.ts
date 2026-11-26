@@ -2,6 +2,7 @@ import type { GlobalConfig } from 'payload'
 import { ROADMAP_PAGE as R } from '../content/defaults'
 import { area, seo, text } from './fields'
 import { globalContentAccess } from '../access/roles'
+import { rich } from './editors'
 
 // The page text around the roadmap list. The features themselves are the Roadmap Items collection.
 export const RoadmapPage: GlobalConfig = {
@@ -16,14 +17,14 @@ export const RoadmapPage: GlobalConfig = {
   fields: [
     text('label', 'Small label', R.label),
     text('title', 'Title', R.title),
-    area('lead', 'Text under the title', R.lead),
+    rich('lead', 'Text under the title', R.lead),
     {
       type: 'collapsible',
       label: 'Suggest a feature',
       fields: [
         text('suggestLabel', 'Small label', R.suggestLabel),
         text('suggestTitle', 'Title', R.suggestTitle),
-        area('suggestText', 'Text', R.suggestText),
+        rich('suggestText', 'Text', R.suggestText),
         text('email', 'E-mail (the form opens a mail to it)', R.email),
       ],
     },

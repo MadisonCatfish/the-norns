@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 import { FOOTER as D } from '../content/defaults'
 import { globalContentAccess } from '../access/roles'
+import { rich } from './editors'
 
 // The one footer of every page (its ECG graph is in code). Field names are the old ones (same DB columns).
 export const Footer: GlobalConfig = {
@@ -16,7 +17,7 @@ export const Footer: GlobalConfig = {
     max: 30,
   },
   fields: [
-    { name: 'tagline', type: 'textarea', label: 'Brand Tagline', defaultValue: D.tagline },
+    rich('tagline', 'Brand Tagline', D.tagline),
     {
       type: 'row',
       fields: [
@@ -50,7 +51,7 @@ export const Footer: GlobalConfig = {
         },
       ],
     },
-    { name: 'copyrightNotice', type: 'text', label: 'Copyright Notice', defaultValue: D.copyrightNotice },
-    { name: 'ccpDisclaimer', type: 'textarea', label: 'CCP Disclaimer', defaultValue: D.ccpDisclaimer },
+    rich('copyrightNotice', 'Copyright Notice', D.copyrightNotice, { kind: 'inline' }),
+    rich('ccpDisclaimer', 'CCP Disclaimer', D.ccpDisclaimer),
   ],
 }

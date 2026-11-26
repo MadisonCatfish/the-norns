@@ -2,6 +2,8 @@ import type { GlobalConfig } from 'payload'
 import { GUIDE as G, GUIDE_FIGURES } from '../content/guide'
 import { area, list, seo, text, VERSION_NOTE } from './fields'
 import { globalContentAccess } from '../access/roles'
+import { rich, richRows } from './editors'
+import { toLexical } from '../lib/lexical'
 
 // /guide: how the app works, one section per module. Each section's picture is chosen by `figure`.
 export const GuidePage: GlobalConfig = {
@@ -22,7 +24,7 @@ export const GuidePage: GlobalConfig = {
           fields: [
             text('label', 'Small label', G.label),
             text('title', 'Title', G.title),
-            area('lead', 'Text under the title', G.lead),
+            rich('lead', 'Text under the title', G.lead),
             { ...list('meta', 'Meta line', G.meta, 'Meta item'), admin: { description: VERSION_NOTE } } as any,
             text('indexTitle', 'Index title (side menu)', G.indexTitle),
           ],
@@ -35,7 +37,7 @@ export const GuidePage: GlobalConfig = {
               type: 'array',
               label: 'Sections',
               labels: { singular: 'Section', plural: 'Sections' },
-              defaultValue: G.sections.map((s) => ({ ...s, plus: s.plus.map((t) => ({ text: t })) })),
+              defaultValue: G.sections.map((s) => ({ ...s, lead: toLexical(s.lead), facts: richRows(s.facts, ['text']), plus: s.plus.map((t) => ({ text: t })) })),
               admin: { initCollapsed: true },
               fields: [
                 {
@@ -55,20 +57,15 @@ export const GuidePage: GlobalConfig = {
                   fields: [text('label', 'Small label'), text('tag', 'Tag (empty = none)')],
                 },
                 text('title', 'Title'),
-                area('lead', 'Lead'),
+                rich('lead', 'Lead'),
                 {
                   name: 'facts',
                   type: 'array',
                   label: 'Facts',
                   labels: { singular: 'Fact', plural: 'Facts' },
                   fields: [
-                    {
-                      type: 'row',
-                      fields: [
-                        { name: 'key', type: 'text', label: 'Key', required: true },
-                        { name: 'text', type: 'textarea', label: 'Text', required: true },
-                      ],
-                    },
+                    { name: 'key', type: 'text', label: 'Key', required: true },
+                    rich('text', 'Text', undefined, { required: true, kind: 'inline' }),
                   ],
                 },
                 list('plus', 'In this module', []),
@@ -86,10 +83,10 @@ export const GuidePage: GlobalConfig = {
               type: 'array',
               label: 'Terms',
               labels: { singular: 'Term', plural: 'Terms' },
-              defaultValue: G.glossary,
+              defaultValue: richRows(G.glossary, ['text']),
               fields: [
                 { name: 'term', type: 'text', label: 'Term', required: true },
-                { name: 'text', type: 'textarea', label: 'Meaning', required: true },
+                rich('text', 'Meaning', undefined, { required: true, kind: 'inline' }),
               ],
             },
           ],

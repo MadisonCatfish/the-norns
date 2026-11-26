@@ -4,6 +4,8 @@ import { Key } from '@/components/site/ui'
 import { SiteHeader } from '@/components/site/SiteHeader'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { fill, getLatestRelease, getSourcePage, sourceExtra } from '@/lib/siteData'
+import { Rich } from '@/components/site/Rich'
+import { isLexical } from '@/lib/lexical'
 
 export async function generateMetadata(): Promise<Metadata> {
   const x = sourceExtra(await getSourcePage())
@@ -72,6 +74,8 @@ export default async function Source() {
   const rel = await getLatestRelease()
   const sp = await getSourcePage()
   const t = (k: string, fb: string) => (typeof sp?.[k] === 'string' ? strip(sp[k]) : fb)
+  // Rich text fields: a stored Lexical value wins; an old plain string is stripped of HTML as before.
+  const r = (k: string, fb: string): unknown => (isLexical(sp?.[k]) ? sp[k] : t(k, fb))
   const cards = pick(sp?.securityCards, (c) => [c.title, c.description, c.codeCallout || ''], CARDS)
   const modules = pick(sp?.modules, (m) => [m.moduleName, m.sourceFile, m.functionality], MODULES)
   const steps = pick<[string, string]>(sp?.buildSteps, (b) => [b.comment, b.command], BUILD_STEPS)
@@ -86,7 +90,7 @@ export default async function Source() {
           <div className="wrap">
             <span className="label">{t('heroBadge', 'SOURCE & BUILD')}</span>
             <h1 className="display-l">{t('heroTitle', 'Read the code. Build it yourself.')}</h1>
-            <p className="lead">{t('heroSubtitle', 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.')}</p>
+            <Rich className="lead" value={r('heroSubtitle', 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.')} />
             <div className="keys">
               {show('heroPrimaryShow') && <Key primary icon="arrow" href={sp?.heroPrimaryUrl || sp?.githubRepoUrl || 'https://github.com/MadisonCatfish/the-norns'}>{t('heroPrimaryLabel', 'GitHub repository')}</Key>}
               {show('heroSecondaryShow') && <Key icon="down" href={sp?.heroSecondaryUrl || rel.installerUrl}>{fill(t('heroSecondaryLabel', 'Download {version}'), rel)}</Key>}
@@ -100,7 +104,7 @@ export default async function Source() {
             <div className="head"><span className="label">{t('securityTag', '01 · WHAT IT DOES AND DOES NOT DO')}</span><h2 className="display-m">{t('securityTitle', 'Passive by design. Every line can be checked.')}</h2></div>
             <div className="src-cards">
               {cards.map(([ct, d, code]) => (
-                <div key={ct} className="src-card"><b className="tick">✓</b><h3>{ct}</h3><p>{d}</p>{code && <code>{code}</code>}</div>
+                <div key={ct} className="src-card"><b className="tick">✓</b><h3>{ct}</h3><Rich value={d} />{code && <code>{code}</code>}</div>
               ))}
             </div>
           </div>
@@ -108,10 +112,10 @@ export default async function Source() {
 
         <section className="section">
           <div className="wrap">
-            <div className="head"><span className="label">{t('archTag', '02 · CODE')}</span><h2 className="display-m">{t('archTitle', 'One small C# codebase. No packages.')}</h2><p>{t('archDesc', 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.')}</p></div>
+            <div className="head"><span className="label">{t('archTag', '02 · CODE')}</span><h2 className="display-m">{t('archTitle', 'One small C# codebase. No packages.')}</h2><Rich value={r('archDesc', 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.')} /></div>
             <table className="src-table">
               <thead><tr><th>AREA</th><th>FILES</th><th>WHAT IT DOES</th></tr></thead>
-              <tbody>{modules.map(([a, f, d]) => <tr key={a}><td>{a}</td><td className="files">{f}</td><td>{d}</td></tr>)}</tbody>
+              <tbody>{modules.map(([a, f, d]) => <tr key={a}><td>{a}</td><td className="files">{f}</td><Rich value={d} as="td" /></tr>)}</tbody>
             </table>
           </div>
         </section>
@@ -131,7 +135,7 @@ export default async function Source() {
 
         <section className="section" id="license">
           <div className="wrap two-col">
-            <div className="head"><span className="label">{t('licenseTag', '04 · LICENSE')}</span><h2 className="display-m">{t('licenseTitle', 'MIT License.')}</h2><p>{t('licenseDesc', 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.')}</p></div>
+            <div className="head"><span className="label">{t('licenseTag', '04 · LICENSE')}</span><h2 className="display-m">{t('licenseTitle', 'MIT License.')}</h2><Rich value={r('licenseDesc', 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.')} /></div>
             <pre className="license">{license}</pre>
           </div>
         </section>

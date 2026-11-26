@@ -2,6 +2,7 @@ import { getPayload } from 'payload'
 import config from './payload.config'
 import fs from 'fs'
 import path from 'path'
+import { toLexical } from './lib/lexical'
 
 async function seed() {
   const payload = await getPayload({ config })
@@ -45,7 +46,7 @@ async function seed() {
         installerUrl: 'https://github.com/the-norns/the-norns/releases/download/v1.5.0/TheNorns-v1.5.0-Setup.exe',
         portableUrl: 'https://github.com/the-norns/the-norns/releases/download/v1.5.0/TheNorns-v1.5.0-Portable.zip',
         githubReleaseUrl: 'https://github.com/the-norns/the-norns/releases/tag/v1.5.0',
-        changelog: 'Major Release 1.5.0: Enhanced Vorton Arc telemetry, real-time ratting DPS tracker, zero-injection log monitor, instant dread alarms.',
+        changelog: toLexical('Major Release 1.5.0: Enhanced Vorton Arc telemetry, real-time ratting DPS tracker, zero-injection log monitor, instant dread alarms.'),
         _status: 'published',
       },
     })
@@ -60,17 +61,17 @@ async function seed() {
 
   if (existingFAQ.totalDocs === 0) {
     const faqs = [
-      { question: 'Which Windows versions does it run on?', answer: 'Windows 10 and 11. It needs .NET Framework 4.8, which Windows 10 and 11 already include.', order: 1, _status: 'published' },
-      { question: 'Does it need a server or an account?', answer: 'No. It runs locally, with no account and no server component. The only network request is the optional update check.', order: 2, _status: 'published' },
-      { question: 'What does the update check send?', answer: "It asks GitHub for the latest release version. It sends no information about you or your game clients, beyond the normal request to GitHub's API.", order: 3, _status: 'published' },
-      { question: 'How do I turn the update check off?', answer: 'Settings -> General, or the "Check for updates at start" switch in the installer.', order: 4, _status: 'published' },
-      { question: 'Does it send keystrokes or clicks to the game?', answer: 'No. The optional Carousel module (off by default) can bring a client window to the front and switch between clients with hotkeys. Nothing else sends input.', order: 5, _status: 'published' },
-      { question: 'Does it read game memory or inject code?', answer: 'No. It reads the text logs in Documents\\EVE\\logs\\Gamelogs and the titles of the EVE windows. It does not inject DLLs or read process memory.', order: 6, _status: 'published' },
-      { question: 'Where are my settings and session data kept?', answer: 'In %LOCALAPPDATA%\\The Norns. Installing or updating the app keeps them.', order: 7, _status: 'published' },
-      { question: 'Is it allowed on the official servers?', answer: "The app does not connect to any server. We cannot promise how CCP treats third-party tools, so read CCP's current policies before you use any tool.", order: 8, _status: 'published' },
-      { question: 'Is it affiliated with CCP?', answer: 'No. The Norns is a free, open-source, fan-made tool under the MIT license.', order: 9, _status: 'published' },
-      { question: 'Can I see the source code?', answer: 'Yes. Source code and build guides are openly available.', order: 10, _status: 'published' },
-      { question: 'Which languages does it support?', answer: 'English, Ukrainian, Spanish, German, Italian, French and Chinese (Simplified). Settings -> General switches the language.', order: 11, _status: 'published' },
+      { question: 'Which Windows versions does it run on?', answer: toLexical('Windows 10 and 11. It needs .NET Framework 4.8, which Windows 10 and 11 already include.'), order: 1, _status: 'published' },
+      { question: 'Does it need a server or an account?', answer: toLexical('No. It runs locally, with no account and no server component. The only network request is the optional update check.'), order: 2, _status: 'published' },
+      { question: 'What does the update check send?', answer: toLexical("It asks GitHub for the latest release version. It sends no information about you or your game clients, beyond the normal request to GitHub's API."), order: 3, _status: 'published' },
+      { question: 'How do I turn the update check off?', answer: toLexical('Settings -> General, or the "Check for updates at start" switch in the installer.'), order: 4, _status: 'published' },
+      { question: 'Does it send keystrokes or clicks to the game?', answer: toLexical('No. The optional Carousel module (off by default) can bring a client window to the front and switch between clients with hotkeys. Nothing else sends input.'), order: 5, _status: 'published' },
+      { question: 'Does it read game memory or inject code?', answer: toLexical('No. It reads the text logs in Documents\\EVE\\logs\\Gamelogs and the titles of the EVE windows. It does not inject DLLs or read process memory.'), order: 6, _status: 'published' },
+      { question: 'Where are my settings and session data kept?', answer: toLexical('In %LOCALAPPDATA%\\The Norns. Installing or updating the app keeps them.'), order: 7, _status: 'published' },
+      { question: 'Is it allowed on the official servers?', answer: toLexical("The app does not connect to any server. We cannot promise how CCP treats third-party tools, so read CCP's current policies before you use any tool."), order: 8, _status: 'published' },
+      { question: 'Is it affiliated with CCP?', answer: toLexical('No. The Norns is a free, open-source, fan-made tool under the MIT license.'), order: 9, _status: 'published' },
+      { question: 'Can I see the source code?', answer: toLexical('Yes. Source code and build guides are openly available.'), order: 10, _status: 'published' },
+      { question: 'Which languages does it support?', answer: toLexical('English, Ukrainian, Spanish, German, Italian, French and Chinese (Simplified). Settings -> General switches the language.'), order: 11, _status: 'published' },
     ]
 
     for (const faq of faqs) {
@@ -106,7 +107,7 @@ async function seed() {
   await payload.updateGlobal({
     slug: 'footer',
     data: {
-      tagline: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Passive, read-only, zero injection.',
+      tagline: toLexical('Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Passive, read-only, zero injection.'),
       githubUrl: 'https://github.com/MadisonCatfish/the-norns',
       releasesUrl: 'https://github.com/MadisonCatfish/the-norns/releases',
       columns: [
@@ -143,8 +144,8 @@ async function seed() {
           ],
         },
       ],
-      copyrightNotice: '© 2026 The Norns (ノルン). Independent open-source companion under the MIT License.',
-      ccpDisclaimer: 'EVE related materials © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf. The Norns is not affiliated with, endorsed or sponsored by CCP hf.',
+      copyrightNotice: toLexical('© 2026 The Norns (ノルン). Independent open-source companion under the MIT License.'),
+      ccpDisclaimer: toLexical('EVE related materials © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf. The Norns is not affiliated with, endorsed or sponsored by CCP hf.'),
       _status: 'published',
     } as any,
   })
@@ -203,81 +204,81 @@ async function seed() {
     data: {
       heroBadge: 'OPEN SOURCE · MIT LICENSE · STRICT ZERO-INJECTION',
       heroTitle: 'Audit the source. Fly safe in nullsec.',
-      heroSubtitle: 'Full architectural transparency for fleet commanders and capsuleers. Verify that The Norns runs strictly read-only, never touches exefile.exe memory, and compiles into byte-for-byte verifiable binaries directly from GitHub.',
+      heroSubtitle: toLexical('Full architectural transparency for fleet commanders and capsuleers. Verify that The Norns runs strictly read-only, never touches exefile.exe memory, and compiles into byte-for-byte verifiable binaries directly from GitHub.'),
       githubRepoUrl: 'https://github.com/MadisonCatfish/the-norns',
       securityTag: '[ 01 / CCP FAIR PLAY COMPLIANCE ]',
       securityTitle: 'Architected to stay out of the game client.',
-      securityDesc: 'Every architectural boundary in The Norns is designed to ensure zero interference with the game client, zero network leakage, and absolute peace of mind for multi-billion ISK setups.',
+      securityDesc: toLexical('Every architectural boundary in The Norns is designed to ensure zero interference with the game client, zero network leakage, and absolute peace of mind for multi-billion ISK setups.'),
       securityCards: [
         {
           pill: '[ I/O ISOLATION ]',
           status: '✓ READ-ONLY',
           title: 'Read-Only Gamelog Streaming',
-          description: 'The Norns reads solely from standard plain-text logs written by EVE Online in Documents\\EVE\\logs\\Gamelogs and OS window titles using non-locking FileShare.ReadWrite handles.',
+          description: toLexical('The Norns reads solely from standard plain-text logs written by EVE Online in Documents\\EVE\\logs\\Gamelogs and OS window titles using non-locking FileShare.ReadWrite handles.'),
           codeCallout: 'new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)',
         },
         {
           pill: '[ PROCESS BARRIER ]',
           status: '✓ ZERO INJECTION',
           title: 'Zero Memory or Process Hooks',
-          description: 'The Norns never calls OpenProcess with VM access, never inspects or alters exefile.exe virtual memory, and injects zero DLLs. It is completely isolated in its own userland process.',
+          description: toLexical('The Norns never calls OpenProcess with VM access, never inspects or alters exefile.exe virtual memory, and injects zero DLLs. It is completely isolated in its own userland process.'),
           codeCallout: 'VirtualAllocEx / WriteProcessMemory / CreateRemoteThread: NOT LINKED',
         },
         {
           pill: '[ INPUT INTEGRITY ]',
           status: '✓ PASSIVE TELEMETRY',
           title: 'Zero Input Sent',
-          description: "No simulated keystrokes and no clicks. The optional Carousel module (off by default) can activate a client window. The telemetry display is passive; the design follows CCP's 1-action-1-input guideline.",
+          description: toLexical("No simulated keystrokes and no clicks. The optional Carousel module (off by default) can activate a client window. The telemetry display is passive; the design follows CCP's 1-action-1-input guideline."),
           codeCallout: 'SendInput / keybd_event / mouse_event: NOT PRESENT',
         },
         {
           pill: '[ PRIVACY GUARANTEE ]',
           status: '✓ LOCAL FIRST',
           title: 'No Silent Telemetry or Beacons',
-          description: 'No accounts, no user analytics, no tracking beacons. The only outbound network call is the transparent, toggleable startup check against GitHub Releases API for software updates.',
+          description: toLexical('No accounts, no user analytics, no tracking beacons. The only outbound network call is the transparent, toggleable startup check against GitHub Releases API for software updates.'),
           codeCallout: 'api.github.com/repos/MadisonCatfish/the-norns/releases/latest (Toggleable)',
         },
       ],
       archTag: '[ 02 / CODEBASE ARCHITECTURE ]',
       archTitle: 'Clean, zero-dependency C# codebase.',
-      archDesc: 'No heavy web wrappers, no Electron bloat, no third-party package dependencies. Pure C# targeting native Windows graphics and non-blocking file streaming.',
+      archDesc: toLexical('No heavy web wrappers, no Electron bloat, no third-party package dependencies. Pure C# targeting native Windows graphics and non-blocking file streaming.'),
       archFrameTitle: 'the-norns / native / source-tree',
       archBadge: 'C# 7.3 · .NET 4.8',
       modules: [
         {
           moduleName: 'Log Ingestion',
           sourceFile: 'native/DpsGraph.cs',
-          functionality: 'Tails game logs non-destructively; parses damage hits, bounties, and fleet warp events (GameLogTail, GameLogParser).',
+          functionality: toLexical('Tails game logs non-destructively; parses damage hits, bounties, and fleet warp events (GameLogTail, GameLogParser).'),
         },
         {
           moduleName: 'Terminal Chassis',
           sourceFile: 'native/Body.cs',
-          functionality: 'Industrial OLED hardware chassis, double-buffered GDI+ rendering, mode switching, carousel window switcher.',
+          functionality: toLexical('Industrial OLED hardware chassis, double-buffered GDI+ rendering, mode switching, carousel window switcher.'),
         },
         {
           moduleName: 'Fleet Physics',
           sourceFile: 'native/Formula.cs',
-          functionality: 'Calculates Vorton bounce decay, frigate runner impedance, and interactive damped-spring hull ECG physics.',
+          functionality: toLexical('Calculates Vorton bounce decay, frigate runner impedance, and interactive damped-spring hull ECG physics.'),
         },
         {
           moduleName: 'Localization & Config',
           sourceFile: 'native/Settings.cs',
-          functionality: '6 native languages, profile serialization in %LOCALAPPDATA%, update check management.',
+          functionality: toLexical('6 native languages, profile serialization in %LOCALAPPDATA%, update check management.'),
         },
         {
           moduleName: 'Setup Installer',
           sourceFile: 'native/setup/Setup.cs',
-          functionality: 'Lightweight standalone installer with privacy switches and automated desktop/start menu integration.',
+          functionality: toLexical('Lightweight standalone installer with privacy switches and automated desktop/start menu integration.'),
         },
         {
           moduleName: 'Build Orchestration',
           sourceFile: 'native/build.ps1',
-          functionality: '70-line native PowerShell build orchestrator invoking csc.exe with zero third-party packages.',
+          functionality: toLexical('70-line native PowerShell build orchestrator invoking csc.exe with zero third-party packages.'),
         },
       ],
       buildTag: '[ 03 / REPRODUCIBLE BUILDS ]',
       buildTitle: 'Build your own binary.',
-      buildDesc: 'The Norns compiles using native Windows developer tools (.NET Framework 4.8 via Roslyn). No Node.js, Python, or external package managers required for compilation.',
+      buildDesc: toLexical('The Norns compiles using native Windows developer tools (.NET Framework 4.8 via Roslyn). No Node.js, Python, or external package managers required for compilation.'),
       buildTerminalTitle: 'Windows PowerShell · C:\\The Norns>',
       buildBadge: 'POWERSHELL 5.1+',
       buildSteps: [
@@ -300,7 +301,7 @@ async function seed() {
       ],
       licenseTag: '[ 04 / OPEN SOURCE LICENSE ]',
       licenseTitle: 'Perpetual open-source freedom.',
-      licenseDesc: 'Released under the permissive MIT License. You are free to inspect, modify, fork, and distribute.',
+      licenseDesc: toLexical('Released under the permissive MIT License. You are free to inspect, modify, fork, and distribute.'),
       licenseName: 'MIT License',
       licenseStamp: '✓ VERIFIED PERMISSIVE',
       licenseText: `Copyright (c) 2026 The Norns contributors

@@ -2,6 +2,8 @@ import type { GlobalConfig } from 'payload'
 import { SOURCE_EXTRA as X } from '../content/defaults'
 import { list, seo, text } from './fields'
 import { globalContentAccess } from '../access/roles'
+import { bodyEditor } from './editors'
+import { toLexical } from '../lib/lexical'
 
 export const SourcePage: GlobalConfig = {
   slug: 'source-page',
@@ -31,9 +33,10 @@ export const SourcePage: GlobalConfig = {
     },
     {
       name: 'heroSubtitle',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       label: 'Hero Subtitle',
-      defaultValue: 'The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.',
+      defaultValue: toLexical('The Norns is open source under the MIT License: C# for Windows with no third-party packages. See what it does, build the exe on your own PC, or compare a download with the SHA-256 in the release notes.'),
     },
     {
       name: 'githubRepoUrl',
@@ -145,9 +148,10 @@ export const SourcePage: GlobalConfig = {
     },
     {
       name: 'securityDesc',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       label: 'Security Section Description',
-      defaultValue: 'Each claim below is checked against the code.',
+      defaultValue: toLexical('Each claim below is checked against the code.'),
     },
     {
       name: 'securityCards',
@@ -185,7 +189,8 @@ export const SourcePage: GlobalConfig = {
         },
         {
           name: 'description',
-          type: 'textarea',
+          type: 'richText',
+          editor: bodyEditor,
           label: 'Card Description',
           required: true,
         },
@@ -212,9 +217,10 @@ export const SourcePage: GlobalConfig = {
     },
     {
       name: 'archDesc',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       label: 'Architecture Description',
-      defaultValue: 'C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.',
+      defaultValue: toLexical('C# 7.3 on .NET Framework 4.8, built with the Roslyn compiler. The only references are .NET Framework assemblies.'),
     },
     {
       type: 'row',
@@ -265,7 +271,8 @@ export const SourcePage: GlobalConfig = {
         },
         {
           name: 'functionality',
-          type: 'textarea',
+          type: 'richText',
+          editor: bodyEditor,
           label: 'Core Functionality Description',
           required: true,
         },
@@ -287,9 +294,10 @@ export const SourcePage: GlobalConfig = {
     },
     {
       name: 'buildDesc',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       label: 'Build Section Description',
-      defaultValue: 'Windows 10 or 11, .NET Framework 4.8, Visual Studio Build Tools (Roslyn csc.exe), PowerShell 5.1 or later. No Node.js, Python or package manager.',
+      defaultValue: toLexical('Windows 10 or 11, .NET Framework 4.8, Visual Studio Build Tools (Roslyn csc.exe), PowerShell 5.1 or later. No Node.js, Python or package manager.'),
     },
     {
       type: 'row',
@@ -360,9 +368,10 @@ export const SourcePage: GlobalConfig = {
     },
     {
       name: 'licenseDesc',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       label: 'License Section Description',
-      defaultValue: 'Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.',
+      defaultValue: toLexical('Use, read, change, fork and share it, also in your own tools. Keep the copyright notice. The software comes with no warranty.'),
     },
     {
       type: 'row',

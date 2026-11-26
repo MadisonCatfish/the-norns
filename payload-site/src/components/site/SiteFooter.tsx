@@ -1,6 +1,7 @@
 import { Brand } from './ui'
 import { FooterECG } from '@/app/(frontend)/FooterECG'
 import { fill, getFooter, getHeader, getLatestRelease } from '@/lib/siteData'
+import { Rich } from './Rich'
 
 /** The one footer of every page (Footer global); its graph is the live site's FooterECG, unchanged. */
 export async function SiteFooter() {
@@ -10,7 +11,7 @@ export async function SiteFooter() {
       <FooterECG />
       <div className="wrap">
         <div className="footer-top">
-          <div className="footer-brand"><Brand name={h.brandName} jp={h.brandKatakana} logo={h.logoUrl} /><p>{f.tagline}</p></div>
+          <div className="footer-brand"><Brand name={h.brandName} jp={h.brandKatakana} logo={h.logoUrl} /><Rich value={f.tagline} /></div>
           {f.columns.map((c) => (
             <div key={c.title} className="footer-col">
               <span className="label">{c.title}</span>
@@ -18,8 +19,8 @@ export async function SiteFooter() {
             </div>
           ))}
         </div>
-        <p className="footer-meta">{f.copyrightNotice}</p>
-        <p className="footer-meta dim">{f.ccpDisclaimer}</p>
+        <Rich value={f.copyrightNotice} className="footer-meta" />
+        <Rich value={f.ccpDisclaimer} className="footer-meta dim" />
       </div>
     </footer>
   )

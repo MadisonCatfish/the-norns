@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { contentAccess } from '../access/roles'
+import { bodyEditor } from '../globals/editors'
 
 export const Roadmap: CollectionConfig = {
   slug: 'roadmap',
@@ -68,7 +69,8 @@ export const Roadmap: CollectionConfig = {
     },
     {
       name: 'description',
-      type: 'textarea',
+      type: 'richText',
+      editor: bodyEditor,
       required: true,
       label: 'Description',
     },

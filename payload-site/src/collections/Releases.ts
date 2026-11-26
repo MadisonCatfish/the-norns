@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { contentAccess } from '../access/roles'
+import { articleEditor } from '../globals/editors'
 
 export const Releases: CollectionConfig = {
   slug: 'releases',
@@ -55,7 +56,8 @@ export const Releases: CollectionConfig = {
     },
     {
       name: 'changelog',
-      type: 'textarea',
+      type: 'richText',
+      editor: articleEditor,
       label: 'Changelog / Release Highlights',
     },
   ],
