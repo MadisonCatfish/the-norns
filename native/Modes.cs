@@ -1,4 +1,5 @@
-// The Norns - Settings -> Modes: Standard / Competition (owner, 29.10.2026).
+// The Norns - Settings -> Modes: Standard / Competition (owner, 29.10.2026) / PvP (owner, 28.11.2026: a mode on this
+// page, not a tab of its own; its settings are in PvpTab.cs and show under the lamps when PvP is the mode).
 // Competition: several packs in one system; the fleet anchor is a fast frigate (the runner) that deals no DPS - the
 // Thunderchilds' Vorton projectors hit it and the lightning arcs on to the NPCs. The Smartbombs module becomes
 // Lightning rod. Its formula needs the runner's resists and repair, and the Vorton's damage caused per shot (EM and
@@ -15,6 +16,9 @@ namespace TheNorns
     partial class DpsForm
     {
         public static bool Competition = Convert.ToString(AppSetting("mode")) == "competition";
+        // PvP mode: the player's own ship from a pasted fit (PvpTab.cs). The PvP HUD is not in the app yet: until it is,
+        // the main screen in this mode is the Standard one
+        public static bool Pvp = Convert.ToString(AppSetting("mode")) == "pvp";
         // EM, Thermal, Kinetic, Explosive in %
         public static double[] RunnerResists = ReadNumbers("runner_resists", 4);
         // hit points the runner repairs per second
@@ -64,7 +68,8 @@ namespace TheNorns
             if (id.StartsWith("mode:"))
             {
                 Competition = id == "mode:competition";
-                SaveApp("mode", Competition ? "competition" : "standard");
+                Pvp = id == "mode:pvp";
+                SaveApp("mode", id.Substring(5));
                 return true;
             }
             if (id.StartsWith("field:")) { focusField = id.Substring(6); editText = null; return true; }
@@ -101,6 +106,7 @@ namespace TheNorns
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (settingsOpen && keyCapture != null) return CaptureKey(keyData);   // Settings -> Carousel: a hotkey being set (EveO.cs)
+            if (settingsOpen && page == "modes" && Pvp && PvpPasteOpen && focusField == null && keyData == (Keys.Control | Keys.V)) { PastePvpFit(); Render(); return true; }   // Modes -> PvP: the fit (PvpTab.cs)
             if (settingsOpen && focusField != null)
             {
                 var key = keyData & Keys.KeyCode;
@@ -145,12 +151,12 @@ namespace TheNorns
             var mt = L.T("Mode");
             Glow(g, mt, TitleFont(mt, U(7.2f)), Muted, c.Left, y);
             y += U(11);
-            var modes = new[] { new[] { "standard", "Standard" }, new[] { "competition", "Competition" } };
+            var modes = new[] { new[] { "standard", "Standard" }, new[] { "competition", "Competition" }, new[] { "pvp", "PvP" } };
             float colW = c.Width / 3;
             for (int i = 0; i < modes.Length; i++)
             {
                 string id = "mode:" + modes[i][0], name = L.T(modes[i][1]);
-                bool cur = (modes[i][0] == "competition") == Competition, hot = hotSpot == id;
+                bool cur = modes[i][0] == (Competition ? "competition" : Pvp ? "pvp" : "standard"), hot = hotSpot == id;
                 var row = new RectangleF(c.Left + i * colW, y, colW - U(4), U(14));
                 if (hot) using (var p = Round(row, 6)) using (var b = new SolidBrush(Color.FromArgb(22, BodyTheme.Ink))) g.FillPath(b, p);
                 float d = U(5.5f), lx = row.Left + U(5), ly = row.Top + row.Height / 2;
@@ -163,11 +169,13 @@ namespace TheNorns
             y += U(18);
             var about = Competition
                 ? L.T("Anchor — a frigate runner. DPS — Thunderchilds with Vorton projectors.")
+                : Pvp ? L.T("Your ship — from your fit. Enemies — from the combat log.")
                 : L.T("Anchor — a smartbombing battleship. DPS — Thunderchilds with Vorton projectors.");
             var af = TextFont(about, U(7.8f));   // 20 % larger; only the roles (owner, 29.10.2026)
             var ah = g.MeasureString(about, af, (int)c.Width).Height;
             using (var b = new SolidBrush(Color.FromArgb(150, BodyTheme.Ink))) g.DrawString(about, af, b, new RectangleF(c.Left, y, c.Width, ah + U(2)));
             y += ah + U(9);
+            if (Pvp) return PaintPvpContent(g, c, y);
             if (!Competition) return y;
 
             // the runner's window: a dark box on the screen, its numbers in key-like fields

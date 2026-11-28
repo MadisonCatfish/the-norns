@@ -26,7 +26,7 @@ namespace TheNorns
             SelfTesting = true;
             L.Init("en");
             UiScale = 1.25f; Compact = false; Potato = false; SpawnSound = false; FleetOn = false; FleetPreview = false;
-            Competition = false; UpdateAtStart = false; PowerAnimName = "working"; CloseToTray = false;
+            Competition = false; Pvp = false; UpdateAtStart = false; PowerAnimName = "working"; CloseToTray = false;
             EyeComfort = false; HullSaturation = 50; HullBrightness = 50; SoundVolume = 100; FactionSound = false; RewarpSound = false; ApplyTheme();
             foreach (var s in AnimScenes)
             {

@@ -1,6 +1,7 @@
 // Program.cs - The Norns: an EVE Online DPS meter that only reads the combat logs.
 //   TheNorns.exe                      the DPS window (one instance)
 //   TheNorns.exe --selftest-dps <dir> the parser test and renders of the window as PNGs
+//   TheNorns.exe --selftest-pvpfit <db|-> <fits.txt> <out.txt>  PvP mode fit resists (PvpFit.cs)
 //   TheNorns.exe --demo-anim <dir> [scene]  frames of the site's short recordings (Anim.cs)
 //   --lang <code>                                one language for this run (en, uk, es, de, it, fr)
 using System;
@@ -37,6 +38,9 @@ namespace TheNorns
 
             int sdps = Array.IndexOf(args, "--selftest-dps");
             if (sdps >= 0 && args.Length > sdps + 1) { DpsForm.SelfTest(args[sdps + 1]); return; }
+            // --selftest-pvpfit <pvp_db.json|-> <fits.txt> <out.txt>: PvP mode fit parser and resist calculation (PvpFit.cs)
+            int spf = Array.IndexOf(args, "--selftest-pvpfit");
+            if (spf >= 0 && args.Length > spf + 3) { PvpFit.SelfTest(args[spf + 1], args[spf + 2], args[spf + 3]); return; }
             // --demo-anim <dir> [scene]: the site's short recordings, frames as PNGs (Anim.cs)
             // --scan-logs <sessions dir>: "Read logs" (LogScan.cs) into that folder, the result on the console
             int scan = Array.IndexOf(args, "--scan-logs");

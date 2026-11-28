@@ -350,6 +350,7 @@ namespace TheNorns
         {
             if (ActivateMode(id)) return;
             if (ActivateEveO(id)) return;
+            if (ActivatePvp(id)) return;   // Settings -> Modes -> PvP (PvpTab.cs)
             if (id == "back") { ToggleSettings(); return; }
             if (id == "stats:calendar") { OpenCalendar(); return; }
             if (id == "stats:readlogs") { ReadLogsIntoSessions(); return; }

@@ -2339,6 +2339,20 @@ namespace TheNorns
                 UiScale = 1.25f;
                 f.DemoLogDirOk = true; f.DemoSettings(true, "reset", true, "data"); save(f, "dps_settings_data.png");
                 f.DemoLogDirOk = false; f.DemoSettings(true, "dir:detect", false, "data"); save(f, "dps_settings_data_missing.png"); f.DemoLogDirOk = null;
+                // Settings -> Modes -> PvP (PvpTab.cs): no fit, the owner's Wolf read (and scrolled to the HUD switches), a ship
+                // that is not found, a paste that is no fit, the read fit unfolded, and the read page at 150 %
+                {
+                    var keepFit = PvpFitText; bool keepPvp = Pvp, keepComp = Competition; Pvp = true; Competition = false;
+                    var wolf = "[Wolf, **Wolf]\nShadow Serpentis Kinetic Coating\nSmall Ancillary Armor Repairer\nDark Blood Explosive Coating\nGyrostabilizer II\nAssault Damage Control II\n\nWarp Scrambler II\n5MN Y-T8 Compact Microwarpdrive\n\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\nSmall Ghoul Compact Energy Nosferatu\n\nSmall Projectile Collision Accelerator I\nSmall Projectile Burst Aerator I\n\nHail S x3000\nBarrage S x2136\nRepublic Fleet EMP S x2500\nRepublic Fleet Phased Plasma S x2500\nNanite Repair Paste x100\nRepublic Fleet Large Cap Battery x1";
+                    f.DemoPvp(""); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_empty.png");
+                    f.DemoPvp(wolf); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_read.png");
+                    f.pageScroll["modes"] = 1000; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_read_scrolled.png"); f.pageScroll["modes"] = 0;
+                    f.DemoPvp(wolf.Replace("[Wolf,", "[Wollf,")); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_error.png");
+                    f.DemoPvp("", L.T("Not a fit: the first line must be [Ship, Fit name].")); f.DemoSettings(true, "pvp:paste", false, "modes"); save(f, "dps_settings_modes_pvp_notfit.png");
+                    f.DemoPvp(wolf, null, true); f.DemoSettings(true, "pvp:unfold", false, "modes"); save(f, "dps_settings_modes_pvp_unfolded.png");
+                    UiScale = 1.5f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.DemoPvp(wolf); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_read_150.png");
+                    UiScale = 1.25f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.DemoPvp(keepFit); Pvp = keepPvp; Competition = keepComp; f.DemoSettings(false, null, false);
+                }
                 f.DemoSessions = new List<SessionInfo>
                 {
                     new SessionInfo { Start = now.AddDays(-1).AddHours(-3), End = now.AddDays(-1), Sites = 14, Isk = 1840000000, Spawns = 5 },

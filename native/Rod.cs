@@ -100,7 +100,7 @@ namespace TheNorns
         // now and then a few NPC hits on it - to watch the ECG move next to a running copy
         DateTime rodDemoNext = DateTime.MaxValue, npcDemoNext = DateTime.MaxValue;
         readonly Random rodRnd = new Random(5);
-        public void StartRodDemo() { Competition = true; rodDemoNext = npcDemoNext = DateTime.UtcNow.AddSeconds(1); if (RunnerRepair <= 0) RunnerRepair = 74.7; if (VortonShot[0] + VortonShot[1] <= 0) VortonShot = new double[] { 1801, 1789 }; }
+        public void StartRodDemo() { Competition = true; Pvp = false; rodDemoNext = npcDemoNext = DateTime.UtcNow.AddSeconds(1); if (RunnerRepair <= 0) RunnerRepair = 74.7; if (VortonShot[0] + VortonShot[1] <= 0) VortonShot = new double[] { 1801, 1789 }; }
         void FeedRodDemo()
         {
             var t = DateTime.UtcNow; var es = new List<DmgEvent>();
