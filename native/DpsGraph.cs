@@ -132,9 +132,14 @@ namespace TheNorns
                 if (m.Success)
                 {
                     var parts = m.Groups[4].Value.Split(new[] { " - " }, StringSplitOptions.None);
-                    string weapon = parts.Length > 1 ? parts[0].Trim() : "";
+                    string other = m.Groups[3].Value.Trim();
+                    // a wreck's name has " - " in it: "Wreck of: Ibis - Pilot[TICK](Caldari Rookie ship Wreck) - 150mm ... - Smashes"
+                    // (owner's PvP log, 28.11.2026); the weapon is the part before the quality
+                    if (other.StartsWith("Wreck of:", StringComparison.OrdinalIgnoreCase) && parts.Length > 2)
+                        other += " - " + string.Join(" - ", parts, 0, parts.Length - 2);
+                    string weapon = parts.Length > 1 ? parts[parts.Length - 2].Trim() : "";
                     return new DmgEvent { T = t, Pilot = pilot, Out = m.Groups[2].Value == "to", Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
-                                          Other = m.Groups[3].Value.Trim(), Quality = parts[parts.Length - 1].Trim(), Weapon = weapon };
+                                          Other = other, Quality = parts[parts.Length - 1].Trim(), Weapon = weapon };
                 }
                 if ((m = MissOut.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = true, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses" };
                 if ((m = MissIn.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = false, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses" };

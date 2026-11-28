@@ -62,7 +62,7 @@ namespace TheNorns
             settingsOpen = !settingsOpen;
             hotSpot = downSpot = null; spots.Clear();
             if (settingsOpen) { ShowTab(page); tabShift = tabFirst; }   // the open page's tab in view
-            if (Compact) Size = new Size(DesiredWidth, DesiredHeight);   // compact: full height while the settings are open
+            if (CompactHull) Size = new Size(DesiredWidth, DesiredHeight);   // compact and PvP: full height while the settings are open
             tip.Hide(this);
         }
 
@@ -570,7 +570,7 @@ namespace TheNorns
         protected override void OnMouseWheel(System.Windows.Forms.MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            if (fleet != null && !Compact && PowerRect.Contains(e.Location)) { fleet.Wheel(e.Delta); return; }   // the client module: the wheel flips clients
+            if (fleet != null && !Compact && !Pvp && PowerRect.Contains(e.Location)) { fleet.Wheel(e.Delta); return; }   // the client module: the wheel flips clients
             if (ScrollEveO(e.Location, e.Delta)) { Render(); return; }   // Settings -> Carousel scrolls (EveO.cs)
             if (ScrollPage(e.Location, e.Delta)) { Render(); return; }   // General / Display / Modes / Data scroll
             if (ScrollStats(e.Location, e.Delta)) { Render(); return; }  // the Statistics list (Statistics.cs)

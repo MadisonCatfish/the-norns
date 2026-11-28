@@ -56,6 +56,19 @@ namespace TheNorns
             }
         }
 
+        // PvP mode's HUD: the database is read once off the UI thread (1.7 MB of JSON); the HUD waits for Loaded
+        public static bool Loaded { get { return db != null; } }
+        public static bool Failed;   // the load ended with no database (missing from the build, or not JSON)
+        static bool loading;
+        public static void BeginLoad()
+        {
+            if (db != null || loading) return;
+            loading = true;
+            Action load = () => { try { Get(); } catch { } Failed = db == null; };
+            if (DpsForm.SelfTesting) { load(); return; }
+            new System.Threading.Thread(() => load()) { IsBackground = true }.Start();
+        }
+
         static readonly string[] Tables = { "ships", "weapons", "drones", "ewar", "reps", "charges", "tank" };
 
         // the record of a name (any client language): its table and its fields, or null

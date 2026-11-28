@@ -68,7 +68,9 @@ namespace TheNorns
             if (id.StartsWith("mode:"))
             {
                 Competition = id == "mode:competition";
+                bool was = Pvp;
                 Pvp = id == "mode:pvp";
+                if (Pvp && !was) StartPvp();   // a new pick of the log, a new fight (PvpHud.cs)
                 SaveApp("mode", id.Substring(5));
                 return true;
             }

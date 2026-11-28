@@ -126,7 +126,7 @@ namespace TheNorns
 
             head("LIGHTNING ROD");
             double shot = VortonShot[0] + VortonShot[1];
-            line(F("mode {0}   runner {1}   shot {2}   repair {3} HP/s", new object[] { Competition ? "Competition" : "Standard", stats.Runner ?? "-", shot.ToString("0.#", inv), RunnerRepair.ToString("0.#", inv) }), ink);
+            line(F("mode {0}   runner {1}   shot {2}   repair {3} HP/s", new object[] { Competition ? "Competition" : DpsForm.Pvp ? "PvP" : "Standard", stats.Runner ?? "-", shot.ToString("0.#", inv), RunnerRepair.ToString("0.#", inv) }), ink);
             line(F("through the rod {0}/s   runner takes {1}/s   (last {2} s)", new object[] { Num(stats.RodDps(now, shot)), Num(stats.RunnerVortonTaken(now) + stats.RunnerNpcTaken(now)), Tune.Format(Tune.RodWindowS, Tune.RodWindowS.V) }), ink);
             return r;
         }

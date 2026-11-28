@@ -32,9 +32,10 @@ namespace TheNorns
         bool ActivatePvp(string id)
         {
             if (!id.StartsWith("pvp:")) return false;
+            if (ActivatePvpHud(id)) return true;   // the screen's log pick, the tank layer (PvpHud.cs)
             if (id == "pvp:paste" || id == "pvp:field") PastePvpFit();
             else if (id == "pvp:unfold") pvpOpen = !pvpOpen;
-            else if (id == "pvp:clear") { PvpFitText = ""; pvpPasteErr = null; pvpOpen = false; SaveApp("pvp_fit", ""); }
+            else if (id == "pvp:clear") { PvpFitText = ""; pvpPasteErr = null; pvpOpen = false; SaveApp("pvp_fit", ""); PvpTankLayer = -1; SaveApp("pvp_tank_layer", -1); }
             else if (id == "pvp:drones") { PvpDronesBar = !PvpDronesBar; SaveApp("pvp_drones_bar", PvpDronesBar); }
             else if (id == "pvp:recap") { PvpFightRecap = !PvpFightRecap; SaveApp("pvp_fight_recap", PvpFightRecap); }
             return true;
@@ -55,6 +56,7 @@ namespace TheNorns
             if (text.Length == 0) { pvpPasteErr = L.T("The clipboard has no text."); return; }
             if (text.Length > PvpFitMax || PvpFit.Parse(text).Ship == null) { pvpPasteErr = L.T("Not a fit: the first line must be [Ship, Fit name]."); return; }
             pvpPasteErr = null; pvpOpen = false;
+            PvpTankLayer = -1; SaveApp("pvp_tank_layer", -1);   // a new fit: its layer with the most EHP until the player picks
             PvpFitText = text;
             SaveApp("pvp_fit", text);
         }
@@ -243,7 +245,27 @@ namespace TheNorns
                 using (var b = new SolidBrush(BodyTheme.Ink)) g.DrawString(hs, nf2, b, c.Right - hz.Width, y + (ch - hz.Height) / 2, StringFormat.GenericTypographic);
                 y += U(15);
             }
-            y += U(2);
+            // the layer the PvP screen shows (owner, 28.11.2026: the player picks; the most EHP until then)
+            {
+                float ch = U(14), colW = (c.Width - labelW) / 3;
+                RowLabel(g, L.T("Main tank"), c.Left, y, ch);
+                int cur = PvpLayer(r);
+                for (int l = 0; l < 3; l++)
+                {
+                    string id = "pvp:layer:" + l.ToString(CultureInfo.InvariantCulture);
+                    bool on = l == cur, lhot = hotSpot == id;
+                    var row = new RectangleF(c.Left + labelW + l * colW, y, colW - U(3), ch);
+                    if (lhot) using (var p = Round(row, 6)) using (var b = new SolidBrush(Color.FromArgb(22, BodyTheme.Ink))) g.FillPath(b, p);
+                    float d = U(5.5f), lx = row.Left + U(5), ly = row.Top + row.Height / 2;
+                    Lamp(g, lx, ly, d, on);
+                    var name = layers[l];
+                    var lf = TextFont(name, U(7));
+                    using (var b = new SolidBrush(on || lhot ? BodyTheme.Ink : BodyTheme.LabelDim)) g.DrawString(name, lf, b, lx + d + U(5), ly - lf.GetHeight(g) / 2, StringFormat.GenericTypographic);
+                    spots.Add(Tuple.Create(id, row));
+                }
+                y += ch + U(2);
+                y = PvpDim(g, c, y, L.T("The PvP screen shows this layer. Default: the one with the most EHP."));
+            }
             using (var b = new SolidBrush(Color.FromArgb(26, BodyTheme.Ink))) g.FillRectangle(b, c.Left, y, c.Width, Math.Max(1f, U(0.5f)));
             y += U(5);
 

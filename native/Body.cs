@@ -322,6 +322,7 @@ namespace TheNorns
         double Clock { get { return DemoClock ?? clock.Elapsed.TotalSeconds; } }
         Bitmap shell;   // the static body, drawn once per size
         bool shellTuned;   // the shell was drawn with TUNED on the band (Tune.cs)
+        bool shellPvp;     // the shell was drawn for PvP mode: no printed dot of the power display
         public DateTime? DemoNow;            // selftest: a fixed "now"
         public double? DemoSeconds;          // selftest: a fixed animation time
         public Point? DemoMouse;             // selftest: where the mouse lights the glass
@@ -386,16 +387,26 @@ namespace TheNorns
         // bottom edge as thick as the sides; the ISK grid one row (each dot a column's average)
         public static bool Compact = AppSetting("compact") is bool && (bool)AppSetting("compact");
         const float CompactStrip = 22, CompactH = 232.5f;
-        float StripH { get { return Compact ? CompactStrip : Strip; } }
-        float BandH { get { return Compact ? Pad : Band; } }
+        // PvP mode: always the compact hull (owner, 28.11.2026), its height follows the HUD's content (PvpHud.cs)
+        bool CompactHull { get { return Compact || Pvp; } }
+        float StripH { get { return CompactHull ? CompactStrip : Strip; } }
+        float BandH { get { return CompactHull ? Pad : Band; } }
         int DesiredWidth { get { return (int)Math.Round(U(W)); } }
         // compact: the settings need the full height, so the window grows while they are open
-        int DesiredHeight { get { return (int)Math.Round(U(Compact && !settingsOpen ? CompactH : H)); } }
+        int DesiredHeight
+        {
+            get
+            {
+                if (settingsOpen) return (int)Math.Round(U(H));
+                if (Pvp && pvpContentH > 0) return (int)Math.Round(pvpContentH + U(Pad + StripH + Gap + 4 + 9 + 8 + 4 + BandH));
+                return (int)Math.Round(U(CompactHull ? CompactH : H));
+            }
+        }
 
         RectangleF StripRect { get { return new RectangleF(U(Pad), U(Pad), U(W - 2 * Pad), U(StripH)); } }
         // right-aligned, right to left: Close (as tall as the power display, owner 27.10.2026), power display, printed dot
         // the key centred on the power display's glass and lip, 2 px lower than it (owner 27.10.2026)
-        RectangleF CloseRect { get { if (Compact) { var d = DamageRect; return new RectangleF(StripRect.Right - U(14.2f), d.Top, U(14.2f), d.Height + U(1.5f)); } var p = PowerRect; return new RectangleF(StripRect.Right - U(14.2f), p.Top - U(1), U(14.2f), p.Height + U(1.5f) + U(2)); } }
+        RectangleF CloseRect { get { if (CompactHull) { var d = DamageRect; return new RectangleF(StripRect.Right - U(14.2f), d.Top, U(14.2f), d.Height + U(1.5f)); } var p = PowerRect; return new RectangleF(StripRect.Right - U(14.2f), p.Top - U(1), U(14.2f), p.Height + U(1.5f) + U(2)); } }
         // the minimize and mode (compact / full) keys, as large as Close, in a row left of it: minimize > mode > close
         // (owner, 04.11.2026); only on the standalone body, like Close
         RectangleF ModeRect { get { if (!Standalone) return RectangleF.Empty; var c = CloseRect; c.Offset(-(c.Width + U(3)), 0); return c; } }
@@ -436,7 +447,7 @@ namespace TheNorns
                 {
                     lastPoll = now;
                     Tune.Poll();   // tuning.json changed outside the Tuning window (only with tuning on)
-                    if (replay != null) ReplayStep(now); else stats.Add(tail.Poll(stats), now);
+                    if (replay != null) ReplayStep(now); else { var es = tail.Poll(stats); stats.Add(es, now); FeedPvp(es); }   // PvP mode: the picked log (PvpHud.cs)
                     SoundSpawns(now);
                     SoundFactionSpawns(now);
                     try
@@ -536,7 +547,7 @@ namespace TheNorns
             if (hsp != hoverSpawns) { hoverSpawns = hsp; Render(); }
             bool hup = updateMark.Contains(e.Location);
             if (hup != hoverUpdate) { hoverUpdate = hup; Render(); }
-            var spot = settingsOpen ? SpotAt(e.Location) : null;
+            var spot = settingsOpen || Pvp ? SpotAt(e.Location) : null;   // PvP mode: the log's pick on the screen (PvpHud.cs)
             mouseAt = e.Location;
             if (hn == hoverName && hc == hoverClose && hm == hoverMin && hmo == hoverMode && (hv || hs) == hoverFx && spot == hotSpot) return;
             hoverName = hn; hoverClose = hc; hoverMin = hm; hoverMode = hmo; hoverFx = hv || hs; hotSpot = spot;
@@ -583,6 +594,7 @@ namespace TheNorns
                 if (BeginRowDrag(downSpot, e.Y)) downSpot = null;   // Settings -> Carousel: a client's row is dragged (EveO.cs)
                 else if (BeginHullDrag(downSpot, e.Location, e.Clicks)) downSpot = null;   // Settings -> Display: the hull's saturation (Palette.cs)
             }
+            else if (Pvp && SpotAt(e.Location) != null) downSpot = SpotAt(e.Location);   // PvP mode: the log's pick (PvpHud.cs)
             else if (vortonFx.Contains(e.Location)) downFx = 1;
             else if (sbFx.Contains(e.Location)) downFx = 2;
             else if (spawnChip.Contains(e.Location)) downSpawns = true;
@@ -688,13 +700,15 @@ namespace TheNorns
             // starts with a full copy of the shell, so nothing of the frame before stays
             if (frame == null || frame.Size != Size) { if (frame != null) frame.Dispose(); frame = new Bitmap(Width, Height, PixelFormat.Format32bppArgb); }
             var bmp = DrawTo(frame);
+            // PvP mode: the HUD's content sets the height; a new height is drawn again at once
+            if (Pvp && !settingsOpen && Size.Height != DesiredHeight) { Size = new Size(DesiredWidth, DesiredHeight); if (frame.Size != Size) { frame.Dispose(); frame = new Bitmap(Width, Height, PixelFormat.Format32bppArgb); } bmp = DrawTo(frame); }
             {
                 AppChrome.PresentLayered(this, bmp);
                 if (fleet != null)
                 {
                     var area = PreviewArea;
                     var active = fleet.Clients.ActiveClient;
-                    fleet.Preview.Sync(this, area, Compact || !FleetPreview ? IntPtr.Zero : fleet.Clients.Active, () => PowerLid(bmp, area, active == null ? null : active.Character));
+                    fleet.Preview.Sync(this, area, Compact || Pvp || !FleetPreview ? IntPtr.Zero : fleet.Clients.Active, () => PowerLid(bmp, area, active == null ? null : active.Character));
                     SyncDock();   // the client squares right of the body (Dock.cs)
                 }
             }
@@ -719,7 +733,7 @@ namespace TheNorns
         Bitmap DrawTo(Bitmap bmp)
         {
             bool tunedNow = Tune.Enabled && Tune.AnyChanged;   // the band's TUNED mark is part of the shell
-            if (shell == null || shell.Size != Size || tunedNow != shellTuned) { if (shell != null) shell.Dispose(); shell = DrawShell(); shellTuned = tunedNow; }
+            if (shell == null || shell.Size != Size || tunedNow != shellTuned || Pvp != shellPvp) { if (shell != null) shell.Dispose(); shell = DrawShell(); shellTuned = tunedNow; shellPvp = Pvp; }
             var now = DemoNow ?? DateTime.UtcNow;
             using (var g = Graphics.FromImage(bmp))
             {
@@ -729,10 +743,11 @@ namespace TheNorns
                 bool following = DemoFollowing ?? tail.Following;
                 double secs = DemoSeconds ?? Clock;
                 PaintLamp(g, following, DemoNoClients ?? clients == 0, secs);
-                PaintDamage(g);
+                // PvP mode: the hull's top is the logo, the lamp and the keys only (owner, 28.11.2026)
+                if (!Pvp) PaintDamage(g);
                 PaintNameKey(g);
                 PaintHeat(g, now);
-                if (!Compact) PaintPower(g, following, DemoSeconds ?? AnimTime(now), DemoNoClients ?? clients == 0, secs);
+                if (!Compact && !Pvp) PaintPower(g, following, DemoSeconds ?? AnimTime(now), DemoNoClients ?? clients == 0, secs);
                 PaintClose(g, hoverClose || ShowHoverClose, downClose);
                 PaintMinimize(g, hoverMin || ShowHoverMin, downMin);
                 PaintModeKey(g, hoverMode || ShowHoverMode, downMode);
@@ -790,7 +805,7 @@ namespace TheNorns
 
                 // the printed dot left of the power display
                 var dc = DotCenter;
-                if (!Compact)
+                if (!Compact && !Pvp)
                 using (var b = new SolidBrush(Color.FromArgb(178, BodyTheme.Silk))) g.FillEllipse(b, dc.X - U(1.75f), dc.Y - U(1.75f), U(3.5f), U(3.5f));
 
                 // the screen sits in a recess: the hull's wall is in shadow at the top and catches light at the bottom lip
@@ -819,7 +834,7 @@ namespace TheNorns
                 using (var gp = Round(GlassRect, 13)) using (var b = new SolidBrush(Color.Black)) g.FillPath(b, gp);
 
                 updateMark = RectangleF.Empty;
-                if (!Compact) PaintBand(g);
+                if (!CompactHull) PaintBand(g);
             }
             return bmp;
         }
@@ -1364,7 +1379,7 @@ namespace TheNorns
             using (var region = new Region(body))
             {
                 using (var cav = Round(CavityRect, 17)) region.Exclude(cav);
-                region.Exclude(DamageRect); region.Exclude(PowerRect); region.Exclude(CloseRect); if (Standalone) { region.Exclude(MinRect); region.Exclude(ModeRect); }   // the glass and the key stay as they are
+                if (!Pvp) { region.Exclude(DamageRect); region.Exclude(PowerRect); } region.Exclude(CloseRect); if (Standalone) { region.Exclude(MinRect); region.Exclude(ModeRect); }   // the glass and the key stay as they are
                 var st = g.Save();
                 g.SetClip(region, CombineMode.Replace);
                 double flick = 0.94 + 0.06 * Math.Sin(t * 7.3) * Math.Sin(t * 3.1);
@@ -1392,7 +1407,7 @@ namespace TheNorns
             get
             {
                 // compact: left of the Close key, narrower, as tall as the faction's damage row
-                if (Compact) { var s = StripRect; float h = U(17); return new RectangleF(s.Right - KeysW - U(5) - U(56), s.Top + (s.Height - h) / 2, U(56), h); }
+                if (CompactHull) { var s = StripRect; float h = U(17); return new RectangleF(s.Right - KeysW - U(5) - U(56), s.Top + (s.Height - h) / 2, U(56), h); }
                 // right-aligned to the printed dot, as far from it as the power display on its other side (owner 27.10.2026)
                 var p = PowerRect; float right = DotCenter.X - (p.Left - DotCenter.X), minLeft = nameRight + U(6) + U(6.825f) + U(9);
                 return RectangleF.FromLTRB(Math.Max(minLeft, right - U(74)), p.Top, right, p.Bottom);
@@ -1526,6 +1541,7 @@ namespace TheNorns
                 if (Compact) { h1 = U(60.8f); h2 = U(49.7f); h3 = avail - h1 - h2; }   // the graphs as tall as in the full body
                 float y = c.Top;
                 if (settingsOpen) PaintSettings(g, c);
+                else if (Pvp) PaintPvp(g, c, now);   // PvP mode: the HUD in place of the three modules (PvpHud.cs)
                 else
                 {
                     PaintDpsOut(g, new RectangleF(c.Left, y, c.Width, h1), now); y += h1 + gap;
@@ -2352,6 +2368,38 @@ namespace TheNorns
                     f.DemoPvp(wolf, null, true); f.DemoSettings(true, "pvp:unfold", false, "modes"); save(f, "dps_settings_modes_pvp_unfolded.png");
                     UiScale = 1.5f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.DemoPvp(wolf); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_read_150.png");
                     UiScale = 1.25f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.DemoPvp(keepFit); Pvp = keepPvp; Competition = keepComp; f.DemoSettings(false, null, false);
+                }
+                // PvP mode's HUD (PvpHud.cs): the owner's real fight from the Gnosis side (res\pvp_demo.log, names replaced)
+                // read by GameLogParser; the enemy's 200mm AutoCannon II deals KIN with any ammo (an alarm on a weak KIN)
+                {
+                    var keepFit = PvpFitText; bool keepPvp = Pvp, keepComp = Competition; int keepLayer = PvpTankLayer; var keepNow = f.DemoNow;
+                    Pvp = true; Competition = false; PvpTankLayer = -1;
+                    var gnosis = "[Gnosis, PvP demo]\nDamage Control II\n1600mm Steel Plates II\nExplosive Coating II\nThermal Coating II\n\nWarp Disruptor II\nMedium Infectious Scoped Energy Neutralizer\n\n150mm Light AutoCannon I\n150mm Light AutoCannon I\nSmall Gremlin Compact Energy Neutralizer\n\nMedium Trimark Armor Pump I\n\nHobgoblin II x5";
+                    var demoLog = new List<string>();
+                    using (var rs = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("TheNorns.pvp_demo.log"))
+                    using (var rd = new StreamReader(rs, System.Text.Encoding.UTF8)) { string ln; while ((ln = rd.ReadLine()) != null) if (!ln.StartsWith("#")) demoLog.Add(ln); }
+                    Func<string, IEnumerable<string>> until = hms => demoLog.Where(l => string.CompareOrdinal(l.Substring(13, 8), hms) <= 0);
+                    Action<string> at = hms => f.DemoNow = new DateTime(2026, 11, 28, int.Parse(hms.Substring(0, 2)), int.Parse(hms.Substring(3, 2)), int.Parse(hms.Substring(6, 2)), DateTimeKind.Utc);
+                    // the body follows the HUD's height: one frame to measure it, then the render at that size
+                    Action<string> pvpSave = name => { f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight); save(f, name); };
+                    f.DemoSettings(false, null, false);
+                    f.DemoPvp(gnosis);
+                    f.DemoPvpLogs = new List<string> { "Pilot-G", "Pilot-3", "Pilot-5" }; f.pvpPilot = null; f.pvpFight.Clear();
+                    pvpSave("dps_pvp_pick.png");
+                    f.hotSpot = "pvp:log:Pilot-G"; pvpSave("dps_pvp_pick_hover.png"); f.hotSpot = null;
+                    f.DemoPvpLogs = new List<string> { "Pilot-G" };
+                    f.DemoPvpLines("Pilot-G", new string[0]); at("07:39:50"); pvpSave("dps_pvp_idle.png");
+                    f.DemoPvpLines("Pilot-G", until("07:40:40")); at("07:40:41"); pvpSave("dps_pvp_fight.png");
+                    // the same fight with KIN coated: the autocannons hit a closed resist
+                    f.DemoPvp(gnosis.Replace("Thermal Coating II", "Kinetic Coating II")); f.DemoPvpLines("Pilot-G", until("07:40:40")); pvpSave("dps_pvp_holds.png"); f.DemoPvp(gnosis);
+                    f.DemoPvpLines("Pilot-G", until("07:45:40")); at("07:45:41"); pvpSave("dps_pvp_wreck.png");
+                    f.DemoPvp(""); f.DemoPvpLines("Pilot-G", until("07:40:40")); at("07:40:41"); pvpSave("dps_pvp_nofit.png");
+                    f.DemoPvp(gnosis); f.DemoPvpLines("Pilot-G", until("07:40:40"));
+                    TestCompact(f, true); pvpSave("dps_pvp_mini.png"); TestCompact(f, false);
+                    UiScale = 1.5f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.Size = new Size(f.DesiredWidth, f.DesiredHeight); pvpSave("dps_pvp_fight_150.png");
+                    UiScale = 1.25f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                    f.DemoPvpLogs = null; f.pvpPilot = null; f.pvpFight.Clear(); f.DemoNow = keepNow;
+                    f.DemoPvp(keepFit); Pvp = keepPvp; Competition = keepComp; PvpTankLayer = keepLayer; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                 }
                 f.DemoSessions = new List<SessionInfo>
                 {
