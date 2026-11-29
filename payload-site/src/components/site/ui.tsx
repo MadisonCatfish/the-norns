@@ -66,6 +66,8 @@ export function Key({ children, primary, icon, href = '#' }: { children: React.R
 }
 
 /* ---------- Clip: one of the three real-interface recordings; loads and plays only on screen ---------- */
+// /assets/* is cached immutable for a year (site/_headers): change CLIP_REV whenever the clip files are re-recorded.
+const CLIP_REV = '1.7.0'
 export function Clip({ name, label }: { name: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null)
   useEffect(() => {
@@ -78,9 +80,9 @@ export function Clip({ name, label }: { name: string; label: string }) {
     return () => io.disconnect()
   }, [])
   return (
-    <video ref={ref} className="clip" muted loop playsInline preload="none" poster={`/assets/clips/${name}-poster.webp`} aria-label={label}>
-      <source src={`/assets/clips/${name}.webm`} type="video/webm" />
-      <source src={`/assets/clips/${name}.mp4`} type="video/mp4" />
+    <video ref={ref} className="clip" muted loop playsInline preload="none" poster={`/assets/clips/${name}-poster.webp?v=${CLIP_REV}`} aria-label={label}>
+      <source src={`/assets/clips/${name}.webm?v=${CLIP_REV}`} type="video/webm" />
+      <source src={`/assets/clips/${name}.mp4?v=${CLIP_REV}`} type="video/mp4" />
     </video>
   )
 }
