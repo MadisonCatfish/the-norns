@@ -165,7 +165,6 @@
   "cycles": "Zyklen",
   "hits": "Treffer",
   "New fight after": "Neuer Kampf nach",
-  "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.": "So lange keine Kampfzeile: Die nächste Zeile beginnt einen neuen Kampf, und die Zusammenfassung des letzten schließt sich.",
   "Placeholders after": "Platzhalter nach",
   "No combat line for this long: the HUD blocks go back to their placeholders.": "So lange keine Kampfzeile: Die HUD-Blöcke zeigen wieder ihre Platzhalter.",
   "Recap after": "Zusammenfassung nach",
@@ -207,5 +206,12 @@
   "fight {0}   first {1}   last {2}   {3}": "Kampf {0}   erste {1}   letzte {2}   {3}",
   "target {0}   wreck shots {1}": "Ziel {0}   Schüsse aufs Wrack {1}",
   "kill {0}   killmails in the fight {1}": "Abschuss {0}   Killmails im Kampf {1}",
-  "skills {0}   kills {1}   killmails read {2}   {3}": "Skills {0}   Abschüsse {1}   Killmails gelesen {2}   {3}"
+  "skills {0}   kills {1}   killmails read {2}   {3}": "Skills {0}   Abschüsse {1}   Killmails gelesen {2}   {3}",
+  "Recap timeline rows": "Zeilen der Zeitleiste",
+  "The fight recap shows this many timeline rows; the wheel scrolls the rest. A saved picture always holds the whole timeline.": "Die Kampfzusammenfassung zeigt so viele Zeilen der Zeitleiste; das Mausrad scrollt den Rest. Ein gespeichertes Bild enthält immer die ganze Zeitleiste.",
+  "Or weapon cycles": "Oder Waffenzyklen",
+  "No hostile line for this long, or for the cycles below if longer: the fight is over, and the next line starts a new one. A gate jump or a fleet warp ends it at once.": "So lange keine feindliche Zeile (oder die Zyklen unten, wenn länger): Der Kampf ist vorbei, die nächste Zeile beginnt einen neuen. Ein Torsprung oder ein Flottenwarp beendet ihn sofort.",
+  "The fight is over after this many cycles of your slowest weapon with no hostile line, when that is longer than \"New fight after\".": "Der Kampf ist nach so vielen Zyklen deiner langsamsten Waffe ohne feindliche Zeile vorbei, wenn das länger ist als \"New fight after\".",
+  "Battle joins grids within": "Kampf verbindet Grids innerhalb",
+  "Past fights (Show last fight recap): a fight that ended in a fleet warp and the next one within this time are one battle, one recap. A gate jump between them ends the battle.": "Frühere Kämpfe (Show last fight recap): ein Kampf, der mit einem Flottenwarp endete, und der nächste innerhalb dieser Zeit sind eine Schlacht, eine Zusammenfassung. Ein Torsprung dazwischen beendet die Schlacht."
 }

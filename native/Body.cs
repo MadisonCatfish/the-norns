@@ -392,6 +392,10 @@ namespace TheNorns
         const float CompactStrip = 22, CompactH = 232.5f;
         // PvP mode: always the compact hull (owner, 28.11.2026), its height follows the HUD's content (PvpHud.cs)
         bool CompactHull { get { return Compact || Pvp; } }
+        // the mode key works only where Compact changes the view (owner, 29.11.2026): not over the settings (they keep the
+        // full height), not on the PvP screens with no mini view (the log pick, a past fight's recap, the ship database
+        // loading). Off: a dim key, no hover, no click; the tray item greyed
+        internal bool ModeUsable { get { return !settingsOpen && !(Pvp && (!PvpDb.Loaded || pvpView != null || PvpLogPilot() == null)); } }
         float StripH { get { return CompactHull ? CompactStrip : Strip; } }
         float BandH { get { return CompactHull ? Pad : Band; } }
         int DesiredWidth { get { return (int)Math.Round(U(W)); } }
@@ -402,7 +406,7 @@ namespace TheNorns
             {
                 if (settingsOpen) return (int)Math.Round(U(H));
                 // PvP: the HUD's height, never more than the screen's working area
-            if (Pvp && pvpContentH > 0) return Math.Min(Screen.FromControl(this).WorkingArea.Height, (int)Math.Round(pvpContentH + U(Pad + StripH + Gap + 4 + 9 + 8 + 4 + BandH)));
+            if (Pvp && pvpContentH > 0) return Math.Min(Screen.FromControl(this).WorkingArea.Height, PvpBodyH(pvpContentH));
                 return (int)Math.Round(U(CompactHull ? CompactH : H));
             }
         }
@@ -567,7 +571,7 @@ namespace TheNorns
             string head = spot == "page:stats" ? L.T("Statistics") : spot == "page:about" ? L.T("About") : spot == "tuning" ? "Tuning" /* English only, as the tray's */ : spot == "stats:calendar" ? L.T("Calendar") : spot == "stats:readlogs" ? L.T("Read logs")
                 : spot == "stats:titans" ? L.T("Titans") : spot == "stats:dreads" ? L.T("Pirate dreadnoughts") : spot == "stats:stars" ? L.T("Faction NPCs and commanders") : null;
             var headKey = head != null ? spots.First(s => s.Item1 == spot).Item2 : RectangleF.Empty;
-            tipText = hn ? L.T("Settings") : hc ? L.T("Close") : hm ? L.T("Hide") : hmo ? L.T(Compact ? "Full mode" : "Compact mode") : head ?? warn;
+            tipText = hn ? L.T("Settings") : hc ? L.T("Close") : hm ? L.T("Hide") : hmo ? (ModeUsable ? L.T(Compact ? "Full mode" : "Compact mode") : L.T("No compact view on this screen")) : head ?? warn;
             tipAt = hn ? new Point((int)NameRect.Left, (int)(NameRect.Bottom + U(4))) : hc ? new Point((int)CloseRect.Left, (int)(CloseRect.Bottom + U(4))) : hm ? new Point((int)MinRect.Left, (int)(MinRect.Bottom + U(4))) : hmo ? new Point((int)ModeRect.Left, (int)(ModeRect.Bottom + U(4)))
                 : head != null ? new Point((int)headKey.Left, (int)(headKey.Bottom + U(4))) : warn != null ? new Point(e.X - (int)U(60), e.Y + (int)U(12)) : Point.Empty;
             tipDue = Clock + TipDelay;
@@ -633,7 +637,7 @@ namespace TheNorns
             // to the tray icon (Tray.cs)
             if (downMin) { downMin = false; hoverMin = false; Render(); if (left && Standalone && MinRect.Contains(e.Location)) HideToTray(); }
             // the mode key: compact <> full, as the switch in Settings -> Display (saved)
-            if (downMode) { downMode = false; if (left && Standalone && ModeRect.Contains(e.Location)) { Activate("compact"); hoverMode = false; } Render(); }
+            if (downMode) { downMode = false; if (left && Standalone && ModeRect.Contains(e.Location) && ModeUsable) { Activate("compact"); hoverMode = false; } Render(); }
         }
 
         // self-tests render fixed states: the PC's saved window position is neither read nor written
@@ -1317,14 +1321,16 @@ namespace TheNorns
         void PaintModeKey(Graphics g, bool hover, bool down)
         {
             if (!Standalone) return;
-            Key(g, ModeRect, hover, down, U(1), ModeGreen, Compact ? MaterialIcon.UnfoldMore : MaterialIcon.UnfoldLess);
+            bool on = ModeUsable;
+            Key(g, ModeRect, on && hover, on && down, U(1), ModeGreen, Compact ? MaterialIcon.UnfoldMore : MaterialIcon.UnfoldLess, !on);
         }
         internal static readonly Color ModeGreen = Color.FromArgb(86, 168, 56);   // softer and darker, a touch of yellow (owner, 04.11.2026)
 
         // u = one logical px (U(1)) of the window that draws it
         internal static void CloseKey(Graphics g, RectangleF r, bool hover, bool down, float u) { Key(g, r, hover, down, u, AlarmRed, MaterialIcon.Close); }
         static readonly Color KeyMark = Color.FromArgb(150, BodyTheme.KeyRim);   // the mark on the key's face: dark, so it reads on the pale face and on the lit one
-        internal static void Key(Graphics g, RectangleF r, bool hover, bool down, float u, Color hot, string icon)
+        // off: the disabled state (a dark face, a faint mark; the caller gives no hover and no down)
+        internal static void Key(Graphics g, RectangleF r, bool hover, bool down, float u, Color hot, string icon, bool off = false)
         {
             var pressed = Mix(hot, Color.Black, 0.36);
             Func<RectangleF, float, GraphicsPath> round = (rr, lr) => Theme.Round(rr, u * lr * 0.6f, 0.6f);
@@ -1336,7 +1342,7 @@ namespace TheNorns
             }
             var face = RectangleF.Inflate(r, -2 * u, -2 * u);
             if (down) face.Offset(0, 0.5f * u);
-            var c = down ? pressed : hover ? hot : Color.FromArgb(150, 154, 162);
+            var c = off ? Color.FromArgb(78, 80, 85) : down ? pressed : hover ? hot : Color.FromArgb(150, 154, 162);
             using (var fp = round(face, 3.5f))
             {
                 using (var b = new SolidBrush(c)) g.FillPath(b, fp);
@@ -1350,7 +1356,7 @@ namespace TheNorns
             if (icon != null)
             {
                 float ic = Math.Min(face.Width, face.Height) * 0.82f;
-                using (var b = new SolidBrush(KeyMark)) MaterialIcon.Draw(g, icon, new RectangleF(face.Left + (face.Width - ic) / 2, face.Top + (face.Height - ic) / 2, ic, ic), b);
+                using (var b = new SolidBrush(off ? Color.FromArgb(70, KeyMark) : KeyMark)) MaterialIcon.Draw(g, icon, new RectangleF(face.Left + (face.Width - ic) / 2, face.Top + (face.Height - ic) / 2, ic, ic), b);
             }
         }
 
@@ -2262,6 +2268,17 @@ namespace TheNorns
                 f.ShowHoverMode = true; save(f, "dps_compact_hover_mode.png"); f.ShowHoverMode = false;
                 f.DemoSettings(true, null, false, "general"); save(f, "dps_compact_general.png"); f.DemoSettings(false, null, false);
                 TestCompact(f, false);
+                // the mode key (owner, 29.11.2026): on where Compact changes the view, off (dim, no click) over the settings
+                {
+                    var mk = Path.Combine(dir, "dps_mode_key.txt");
+                    bool keepPvpMode = Pvp; Pvp = false; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);   // the owner's saved mode may be PvP
+                    File.WriteAllText(mk, "main window, the modules: " + (f.ModeUsable ? "on PASS" : "off FAIL") + "\r\n");
+                    f.ShowHoverMode = true; save(f, "dps_mode_key_on_hover.png");
+                    f.DemoSettings(true, null, false, "general");
+                    File.AppendAllText(mk, "settings open: " + (!f.ModeUsable ? "off PASS" : "on FAIL") + "\r\n");
+                    save(f, "dps_mode_key_off_settings.png");
+                    f.DemoSettings(false, null, false); f.ShowHoverMode = false; Pvp = keepPvpMode; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                }
                 f.DemoUpdate("1.6.0");
                 var keepSecs = f.DemoSeconds;
                 f.DemoSeconds = 0; save(f, "dps_version_plate_new_bright.png");
@@ -2410,6 +2427,8 @@ namespace TheNorns
                     f.DemoPvp(gnosis);
                     f.DemoPvpLogs = new List<string> { "Pilot-G", "Pilot-3", "Pilot-5" }; f.pvpPilot = null; f.pvpFight.Clear();
                     pvpSave("dps_pvp_pick.png");
+                    File.AppendAllText(Path.Combine(dir, "dps_mode_key.txt"), "PvP, the log pick: " + (!f.ModeUsable ? "off PASS" : "on FAIL") + "\r\n");
+                    f.ShowHoverMode = true; pvpSave("dps_mode_key_off_pvp_pick.png"); f.ShowHoverMode = false;
                     f.hotSpot = "pvp:log:Pilot-G"; pvpSave("dps_pvp_pick_hover.png"); f.hotSpot = null;
                     f.DemoPvpLogs = new List<string> { "Pilot-G" };
                     f.DemoPvpLines("Pilot-G", new string[0]); at("07:39:50"); pvpSave("dps_pvp_idle.png");
@@ -2438,6 +2457,29 @@ namespace TheNorns
                         kchk.AppendLine("killmail of the Ibis: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill != null && f.pvpFight.Kills.Count == 1 ? " PASS" : " FAIL"));
                         pvpSave("dps_pvp_kill_found.png");
                         File.WriteAllText(Path.Combine(dir, "dps_pvp_kill_text.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                        // several kills in one fight (owner, 29.11.2026): the outcome counts them, the timeline lists each with my
+                        // damage on it and FB for my final blows
+                        var keepKills = kp.KillList;
+                        kp.KillList = new List<Esi.Kill>
+                        {
+                            new Esi.Kill { Id = 11, T = new DateTime(2026, 11, 28, 7, 45, 24, DateTimeKind.Utc), VictimId = 9, Victim = "Pilot-W", ShipType = PvpDb.IdOf("Ibis"), MyDamage = 637, FinalBlow = true, Attackers = 1 },
+                            new Esi.Kill { Id = 12, T = new DateTime(2026, 11, 28, 7, 45, 5, DateTimeKind.Utc), VictimId = 10, Victim = "Pilot-V", ShipType = PvpDb.IdOf("Rifter"), MyDamage = 1240, Attackers = 3 },
+                            new Esi.Kill { Id = 13, T = new DateTime(2026, 11, 28, 7, 45, 40, DateTimeKind.Utc), VictimId = 11, Victim = "Pilot-U", ShipType = PvpDb.IdOf("Merlin"), MyDamage = 410, FinalBlow = true, Attackers = 4 },
+                        };
+                        kchk.AppendLine("three kills: " + kstate(f.DemoNow.Value) + (f.pvpFight.Kills.Count == 3 && f.pvpFight.TargetKill != null ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_multi.png");
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_kill_multi_text.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                        // the timeline longer than its view (owner, 29.11.2026): 3 kills and my loss = 7 rows, 6 in view; the
+                        // wheel scrolls to the end; the picture holds all 7
+                        kp.KillList.Add(new Esi.Kill { Id = 14, T = new DateTime(2026, 11, 28, 7, 45, 48, DateTimeKind.Utc), VictimId = 7, Victim = "Pilot-G", ShipType = PvpDb.IdOf("Gnosis"), Mine = true });
+                        pvpSave("dps_pvp_recap_scroll.png");
+                        kchk.AppendLine("timeline 7 rows, 6 in view, scrolls: " + (f.recapTlMax > 0 ? "PASS" : "FAIL"));
+                        f.recapTlScroll = 1000; pvpSave("dps_pvp_recap_scrolled.png");
+                        kchk.AppendLine("scrolled to the end: " + (Math.Abs(f.recapTlScroll - f.recapTlMax) < 0.5f ? "PASS" : "FAIL"));
+                        int hBefore = f.Height;
+                        using (var pic = f.RecapPicture()) { pic.Save(Path.Combine(dir, "dps_pvp_recap_picture_full.png"), ImageFormat.Png); kchk.AppendLine("picture taller than the body, body size back: " + (pic.Height > hBefore && f.Height == hBefore ? "PASS" : "FAIL")); }
+                        f.recapTlScroll = 0;
+                        kp.KillList = keepKills;
                         // my own Gnosis lost in the same fight (owner, 29.11.2026): the loss line under the kill, red in the timeline
                         kp.KillList.Add(new Esi.Kill { Id = 4, T = new DateTime(2026, 11, 28, 7, 45, 48, DateTimeKind.Utc), VictimId = 7, Victim = "Pilot-G", ShipType = PvpDb.IdOf("Gnosis"), Mine = true });
                         kchk.AppendLine("the kill and my loss: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill != null && f.pvpFight.Loss != null && f.pvpFight.Kills.Count == 1 ? " PASS" : " FAIL"));
@@ -2459,6 +2501,53 @@ namespace TheNorns
                         kchk.AppendLine("old token, no kills scope: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.NoScope ? " PASS" : " FAIL"));
                         pvpSave("dps_pvp_kill_noscope.png");
                         Esi.Remove(7);
+                        // a real log (29.11.2026): hits at +0, +3, +7, +19 s (a pause longer than 2 cycles), then misses on a
+                        // drone: the peak is not below the average, the recap names the last pilot's ship, not the drone
+                        {
+                            var rf = new PvpFight(); var t0 = new DateTime(2026, 11, 29, 10, 40, 44, DateTimeKind.Utc);
+                            Action<int, double, string> hit = (sec, dmg, who) => rf.Add(new DmgEvent { T = t0.AddSeconds(sec), Pilot = "P", Out = true, Amount = dmg, Other = who, Weapon = "Heavy Beam Laser II", Quality = dmg > 0 ? "Hits" : "Misses" });
+                            hit(0, 407, "Pilot-X[TICK](Pontifex)"); hit(3, 366, "Pilot-X[TICK](Pontifex)"); hit(7, 334, "Pilot-X[TICK](Pontifex)"); hit(19, 461, "Pilot-X[TICK](Pontifex)");
+                            double avg = 1568 / 19.0, pk = rf.PeakDps();
+                            kchk.AppendLine("peak, a pause of 12 s: " + Math.Round(pk) + "/s, average " + Math.Round(avg) + "/s" + (pk >= avg - 0.01 ? " PASS" : " FAIL"));
+                            hit(21, 0, "Hornet II"); hit(23, 0, "Hornet II");
+                            kchk.AppendLine("misses on a drone last: target " + rf.TargetName + ", recap " + rf.FoeName + " (" + rf.FoeShip + ")" + (rf.FoeShip == "Pontifex" && rf.TargetName == "Hornet II" ? " PASS" : " FAIL"));
+                            // the fit in Settings is not the ship in the log (owner, 29.11.2026): the HUD warns
+                            string lasers = "[Maller, Test]\nHeavy Beam Laser II\nHeavy Beam Laser II\n\nHobgoblin II x5";
+                            var nf1 = rf.NotInFit(lasers);
+                            kchk.AppendLine("fit matches the log (lasers): " + nf1.Count + " not in fit" + (nf1.Count == 0 ? " PASS" : " FAIL"));
+                            hit(25, 300, "Pilot-X[TICK](Pontifex)");
+                            rf.Events[rf.Events.Count - 1].Weapon = "220mm Vulcan AutoCannon II";
+                            rf.Add(new PvpEvent { T = t0.AddSeconds(26), Pilot = "P", Kind = "capempty", Dir = 1, Module = "X-Large Ancillary Shield Booster", Amount = 12 });
+                            var nf2 = rf.NotInFit(lasers);
+                            kchk.AppendLine("autocannon and a shield booster in the log, lasers in the fit: " + string.Join(", ", nf2) + (nf2.Count == 2 && nf2[0] == "220mm Vulcan AutoCannon II" && nf2[1] == "X-Large Ancillary Shield Booster" ? " PASS" : " FAIL"));
+                            // the fight's end (owner, 29.11.2026): the grid left, the quiet by the weapons' cycle, structures
+                            Func<PvpFight> nf = () => new PvpFight();
+                            Action<PvpFight, int, string, string> shoot = (ff, sec, who, wpn) => ff.Add(new DmgEvent { T = t0.AddSeconds(sec), Pilot = "P", Out = true, Amount = 500, Other = who, Weapon = wpn, Quality = "Hits" });
+                            Action<PvpFight, int, string> leave = (ff, sec, kind) => ff.Add(new PvpEvent { T = t0.AddSeconds(sec), Pilot = "P", Kind = kind, Dir = -1, Other = "FC" });
+                            var b1 = nf(); shoot(b1, 0, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II"); shoot(b1, 10, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II");
+                            leave(b1, 12, "warp");
+                            bool overAtWarp = b1.Over(t0.AddSeconds(12));
+                            shoot(b1, 25, "Pilot-Y[TICK](Huginn)", "720mm Howitzer Artillery II");
+                            kchk.AppendLine("fleet warp ends the fight: recap at once " + overAtWarp + ", the next hit starts a new one at +" + (b1.First - t0).TotalSeconds + "s" + (overAtWarp && b1.First == t0.AddSeconds(25) ? " PASS" : " FAIL"));
+                            var b2 = nf(); shoot(b2, 0, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II"); leave(b2, 5, "jump"); shoot(b2, 8, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II");
+                            kchk.AppendLine("gate jump ends the fight" + (b2.First == t0.AddSeconds(8) ? " PASS" : " FAIL"));
+                            var b3 = nf(); for (int k = 0; k <= 60; k += 15) shoot(b3, k, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II");
+                            shoot(b3, 100, "Pilot-X[TICK](Typhoon)", "720mm Howitzer Artillery II");   // 40 s quiet, a 15 s cycle: 45 s
+                            kchk.AppendLine("quiet 40 s with a 15 s cycle (3 cycles = 45 s): one fight, quiet " + b3.QuietS + " s" + (b3.First == t0 && b3.QuietS >= 44 ? " PASS" : " FAIL"));
+                            var b4 = nf(); for (int k = 0; k <= 12; k += 3) shoot(b4, k, "Pilot-X[TICK](Typhoon)", "125mm Gatling AutoCannon II");
+                            shoot(b4, 50, "Pilot-X[TICK](Typhoon)", "125mm Gatling AutoCannon II");   // 38 s quiet, a 3 s cycle: 30 s
+                            kchk.AppendLine("quiet 38 s with a 3 s cycle (30 s at least): a new fight" + (b4.First == t0.AddSeconds(50) ? " PASS" : " FAIL"));
+                            var b5 = nf(); shoot(b5, 0, "3T7-M8 » E3UY-6 - Highway Express[ARTOS](Ansiblex Jump Bridge)", "720mm Howitzer Artillery II"); shoot(b5, 2, "Mobile Large Warp Disruptor I[F4L5E](Mobile Large Warp Disruptor I)", "720mm Howitzer Artillery II");
+                            kchk.AppendLine("Ansiblex and a bubble: no fight (" + b5.Events.Count + " events)" + (b5.Events.Count == 0 && b5.Last == DateTime.MinValue ? " PASS" : " FAIL"));
+                            var b6 = nf(); shoot(b6, 0, "Pilot-X[TICK](Typhoon)", "125mm Gatling AutoCannon II");
+                            b6.Add(new PvpEvent { T = t0.AddSeconds(20), Pilot = "P", Kind = "scram", Dir = 0, Other = "Pilot-A <INIT.>(Stiletto)", Module = "Pilot-B <SLYCE>(Typhoon)" });
+                            shoot(b6, 45, "Pilot-X[TICK](Typhoon)", "125mm Gatling AutoCannon II");
+                            var b7 = nf(); b7.Add(new PvpEvent { T = t0, Pilot = "P", Kind = "scram", Dir = 0, Other = "Pilot-A <INIT.>(Stiletto)", Module = "Pilot-B <SLYCE>(Typhoon)" });
+                            kchk.AppendLine("the grid's tackle keeps the fight (45 s between my volleys, a scram at +20 s), starts none" + (b6.First == t0 && b7.Last == DateTime.MinValue ? " PASS" : " FAIL"));
+                            var b8 = nf(); shoot(b8, 0, "Pilot-X[TICK](Typhoon)", "125mm Gatling AutoCannon II"); leave(b8, 5, "warp");
+                            b8.Add(new PvpEvent { T = t0.AddSeconds(8), Pilot = "P", Kind = "rep", Layer = "shield", Dir = 1, Amount = 300, Other = "Alhpa[TICK](Scimitar)", Module = "Large Remote Shield Booster II" });
+                            kchk.AppendLine("reps after the warp start no fight, the recap stays" + (b8.First == t0 && b8.Over(t0.AddSeconds(9)) ? " PASS" : " FAIL"));
+                        }
                         File.WriteAllText(Path.Combine(dir, "dps_pvp_kills.txt"), kchk.ToString());
                     }
                     f.DemoPvp(""); f.DemoPvpLines("Pilot-G", until("07:40:40")); at("07:40:41"); pvpSave("dps_pvp_nofit.png");
@@ -2500,6 +2589,87 @@ namespace TheNorns
                     // the recap: 25 s after the last line
                     f.DemoPvpLines("Pilot-D", dictor); atDay(11, 27, "19:51:40"); pvpSave("dps_pvp_recap_sabre.png");
                     f.hotSpot = "pvp:recap:close"; pvpSave("dps_pvp_recap_hover.png"); f.hotSpot = null;
+                    // a past fight from the logs (PvpHistory.cs; owner, 29.11.2026): a temp Gamelogs folder with this log
+                    {
+                        var hdir = Path.Combine(Path.GetTempPath(), "norns_pvp_history_" + Guid.NewGuid().ToString("N").Substring(0, 6));
+                        Directory.CreateDirectory(hdir);
+                        File.WriteAllText(Path.Combine(hdir, "20261127_190000_1.txt"), "------------------------------------------------------------\n  Gamelog\n  Listener: Pilot-D\n  Session Started: 2026.11.27 19:00:00\n------------------------------------------------------------\n" + string.Join("\n", dictor) + "\n");
+                        f.DemoPvpHistory(hdir);
+                        var hchk = new System.Text.StringBuilder();
+                        hchk.AppendLine("fights in the logs: " + f.DemoPvpFightCount + (f.DemoPvpFightCount >= 1 ? " PASS" : " FAIL"));
+                        hchk.AppendLine("the last one on the screen: " + (f.pvpView != null ? f.pvpView.First.ToString("HH:mm:ss") + "-" + f.pvpView.Last.ToString("HH:mm:ss") + " PASS" : "none FAIL"));
+                        pvpSave("dps_pvp_history_last.png");
+                        f.hotSpot = "pvp:recap:prev"; pvpSave("dps_pvp_history_hover_prev.png"); f.hotSpot = null;
+                        using (var b = f.Draw()) FormulaWindow.SaveDemo(b, f.DemoPvpCalendar(), 1, Path.Combine(dir, "dps_pvp_history_calendar.png"));
+                        {
+                            // Today (owner, 29.11.2026): a click moves the calendar to this month and picks today; no fight today
+                            var tcard = f.DemoPvpCalendar(); var tcal = (SessionCalendar)tcard.Content;
+                            using (var b = f.Draw()) FormulaWindow.SaveDemo(b, tcard, 1, Path.Combine(dir, "dps_pvp_history_calendar_month.png"));
+                            var tk = tcal.Spot("today");
+                            bool clicked = tk != null && tcal.Click(new PointF(tk.Value.X + 2, tk.Value.Y + 2));
+                            hchk.AppendLine("Today key: " + (clicked && tcal.From == DateTime.UtcNow.Date && tcal.Month == new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1) ? "PASS" : "FAIL"));
+                            using (var b = f.Draw()) FormulaWindow.SaveDemo(b, tcard, 1, Path.Combine(dir, "dps_pvp_history_calendar_today.png"));
+                        }
+                        // a battle (point 3): two grids joined by a fleet warp; a gate jump starts the next; a time typed by hand
+                        {
+                            Func<string, string, string> ln = (tm, rest) => "[ 2026.11.27 " + tm + " ] " + rest;
+                            var bl = new List<string> { "  Listener: Pilot-D" };
+                            for (int k = 0; k < 6; k++) bl.Add(ln("20:00:" + (k * 5).ToString("00"), "(combat) 500 to Pilot-X[TICK](Typhoon) - 125mm Gatling AutoCannon II - Hits"));
+                            bl.Add(ln("20:00:40", "(notify) Following Pilot-FC in warp"));
+                            for (int k = 0; k < 4; k++) bl.Add(ln("20:01:" + (30 + k * 5).ToString("00"), "(combat) 400 to Pilot-Y[TICK](Huginn) - 125mm Gatling AutoCannon II - Hits"));
+                            bl.Add(ln("20:02:00", "(notify) Following Pilot-FC in warp"));
+                            bl.Add(ln("20:02:40", "(None) Jumping from Alpha to Beta"));
+                            for (int k = 0; k < 3; k++) bl.Add(ln("20:03:" + (10 + k * 5).ToString("00"), "(combat) 300 to Pilot-Z[TICK](Stiletto) - 125mm Gatling AutoCannon II - Hits"));
+                            File.WriteAllText(Path.Combine(hdir, "20261127_200000_2.txt"), string.Join("\n", bl) + "\n");
+                            f.DemoPvpHistory(hdir);
+                            var battle = f.pvpFights.FirstOrDefault(x => x.Grids == 2);
+                            hchk.AppendLine("battle of 2 grids (a fleet warp between): " + (battle != null ? battle.First.ToString("HH:mm:ss") + "-" + battle.Last.ToString("HH:mm:ss") + " PASS" : "FAIL"));
+                            var after = f.pvpFights.LastOrDefault();
+                            hchk.AppendLine("a gate jump starts another: " + (after != null && after != battle && after.First.ToString("HH:mm:ss") == "20:03:10" ? "PASS" : "FAIL"));
+                            if (battle != null) { f.ShowPvpFight(battle); pvpSave("dps_pvp_history_battle.png"); }
+                            hchk.AppendLine("battle recap, one fight with the warps: " + (f.pvpView != null && f.pvpView.Events.Count == 10 && f.pvpView.Others.Count(o => o.Kind == "warp") >= 1 ? "PASS" : "FAIL (" + (f.pvpView == null ? -1 : f.pvpView.Events.Count) + ")"));
+                            var why = f.ShowPvpRange(new DateTime(2026, 11, 27), new TimeSpan(19, 50, 0), new TimeSpan(20, 4, 0));
+                            hchk.AppendLine("a typed time 19:50-20:04: " + (why == null && f.pvpViewRef.Manual ? f.pvpView.Events.Count + " hits and misses PASS" : "FAIL " + why));
+                            pvpSave("dps_pvp_history_range.png");
+                            var why2 = f.ShowPvpRange(new DateTime(2026, 11, 27), new TimeSpan(3, 0, 0), new TimeSpan(3, 10, 0));
+                            hchk.AppendLine("a typed time with no lines: " + (why2 != null ? "PASS (" + why2 + ")" : "FAIL"));
+                            var rcard = f.DemoPvpCalendar(); var rcal = (SessionCalendar)rcard.Content;
+                            using (var b = f.Draw()) FormulaWindow.SaveDemo(b, rcard, 1, Path.Combine(dir, "dps_pvp_history_calendar_times.png"));
+                            var fk = rcal.Spot("tf:0");
+                            if (fk != null) { rcal.Click(new PointF(fk.Value.X + 2, fk.Value.Y + 2)); foreach (var ch in "1955") rcal.KeyChar(ch); }
+                            using (var b = f.Draw()) FormulaWindow.SaveDemo(b, rcard, 1, Path.Combine(dir, "dps_pvp_history_calendar_typing.png"));
+                            hchk.AppendLine("typing in the start field: " + (rcal.FromText == "1955" ? "PASS" : "FAIL " + rcal.FromText));
+                            // the last 30 min / 1 h / 1.5 h keys (owner, 29.11.2026): up to now, now 20:05 EVE
+                            rcal.NowIs = new DateTime(2026, 11, 27, 20, 5, 0, DateTimeKind.Utc);
+                            var lk = rcal.Spot("last:30");
+                            if (lk != null) rcal.Click(new PointF(lk.Value.X + 2, lk.Value.Y + 2));
+                            hchk.AppendLine("30 min key, now 20:05: " + (f.pvpViewRef != null && f.pvpViewRef.Manual && f.pvpViewRef.First.ToString("HH:mm:ss") == "19:35:00" && f.pvpViewRef.Last.ToString("HH:mm:ss") == "20:05:00" && rcal.LastMins == 30 ? f.pvpView.Events.Count + " hits and misses PASS" : "FAIL"));
+                            using (var b = f.Draw()) FormulaWindow.SaveDemo(b, rcard, 1, Path.Combine(dir, "dps_pvp_history_calendar_last30.png"));
+                            pvpSave("dps_pvp_history_last30.png");
+                            rcal.NowIs = new DateTime(2026, 11, 28, 0, 30, 0, DateTimeKind.Utc);
+                            var lk2 = rcal.Spot("last:90");
+                            if (lk2 != null) rcal.Click(new PointF(lk2.Value.X + 2, lk2.Value.Y + 2));
+                            hchk.AppendLine("1.5 h key over midnight, now 00:30: " + (rcal.FromText == "23:00" && rcal.ToText == "00:30" && rcal.From == new DateTime(2026, 11, 27) && rcal.LastMins == 90 ? "PASS" : "FAIL " + rcal.FromText + "-" + rcal.ToText));
+                            // the calendar moves by its title band (owner, 29.11.2026)
+                            File.WriteAllText(Path.Combine(dir, "dps_card_drag.txt"), FormulaWindow.TestDrag(f, () => f.DemoPvpCalendar()));
+                            // the calendar in Ukrainian (the owner's screen, 29.11.2026): the hint line fits, hours and minutes
+                            {
+                                var keepCode = L.Code; L.Code = "uk";
+                                var ucard = f.DemoPvpCalendar(); var ucal = (SessionCalendar)ucard.Content;
+                                ucal.NowIs = new DateTime(2026, 11, 27, 20, 5, 0, DateTimeKind.Utc);
+                                using (var b = f.Draw()) FormulaWindow.SaveDemo(b, ucard, 1, Path.Combine(dir, "dps_pvp_history_calendar_uk_open.png"));   // a paint: the keys' places
+                                var u1 = ucal.Spot("last:60"); if (u1 != null) ucal.Click(new PointF(u1.Value.X + 2, u1.Value.Y + 2));
+                                using (var b = f.Draw()) FormulaWindow.SaveDemo(b, ucard, 1, Path.Combine(dir, "dps_pvp_history_calendar_uk.png"));
+                                hchk.AppendLine("1 h key, hours and minutes: " + (ucal.FromText == "19:05" && ucal.ToText == "20:05" ? "PASS" : "FAIL " + ucal.FromText + "-" + ucal.ToText));
+                                L.Code = keepCode;
+                            }
+                        }
+                        f.pvpView = null;
+                        hchk.AppendLine("closed: " + (f.pvpView == null ? "PASS" : "FAIL"));
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_history.txt"), hchk.ToString());
+                        f.DemoPvpLogDir = null;
+                        try { Directory.Delete(hdir, true); } catch { }
+                    }
                     PvpFightRecap = false; pvpSave("dps_pvp_recap_off.png"); PvpFightRecap = true;
                     // the small gang: my Hobgoblins and the enemy's drones, the drones bar on (and off: the place is not kept)
                     var gang = readLog("TheNorns.pvp_demo3.log");

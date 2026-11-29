@@ -127,8 +127,12 @@ namespace TheNorns
             "The alert sound plays only for a spawn this fresh. Old spawns that The Norns reads from the log at start stay silent.", true);
 
         // ---- PvP HUD (owner, 29.11.2026: the PvP mode's times and limits) ----
-        public static readonly P PvpGapS = D("PvP HUD", "pvp.fight_gap_s", "New fight after", "s", 60, 20, 600, 5,
-            "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.", true);
+        public static readonly P PvpGapS = D("PvP HUD", "pvp.fight_gap_s", "New fight after", "s", 30, 10, 600, 5,
+            "No hostile line for this long, or for the cycles below if longer: the fight is over, and the next line starts a new one. A gate jump or a fleet warp ends it at once.", true);
+        public static readonly P PvpBattleJoinS = D("PvP HUD", "pvp.battle_join_s", "Battle joins grids within", "s", 300, 60, 1800, 30,
+            "Past fights (Show last fight recap): a fight that ended in a fleet warp and the next one within this time are one battle, one recap. A gate jump between them ends the battle.", true);
+        public static readonly P PvpGapCycles = D("PvP HUD", "pvp.fight_gap_cycles", "Or weapon cycles", "", 3, 1, 10, 1,
+            "The fight is over after this many cycles of your slowest weapon with no hostile line, when that is longer than \"New fight after\".", true);
         public static readonly P PvpIdleS = D("PvP HUD", "pvp.idle_s", "Placeholders after", "s", 30, 5, 300, 1,
             "No combat line for this long: the HUD blocks go back to their placeholders.", true);
         public static readonly P PvpRecapS = D("PvP HUD", "pvp.recap_s", "Recap after", "s", 20, 5, 120, 1,
@@ -149,6 +153,9 @@ namespace TheNorns
             "The most weapon rows in APPLICATION. A fit with fewer weapon groups uses fewer rows.", true);
         public static readonly P PvpCapDryPct = D("PvP HUD", "pvp.cap_dry_pct", "Capacitor empty: neut took", "%", 25, 5, 75, 1,
             "A neut that took this share of its usual amount or less found the capacitor empty: yours (an enemy neut) or the target's (your neut).", true);
+
+        public static readonly P PvpRecapRows = D("PvP HUD", "pvp.recap_rows", "Recap timeline rows", "", 6, 3, 20, 1,
+            "The fight recap shows this many timeline rows; the wheel scrolls the rest. A saved picture always holds the whole timeline.", true);
 
         // ---- PvP damage: Applied % and the target's resists from your hits ----
         public static readonly P PvpResistHits = D("PvP damage", "pvp.resist_hits", "Resists need hits", "hits", 4, 2, 30, 1,

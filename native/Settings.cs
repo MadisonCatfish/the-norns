@@ -573,6 +573,7 @@ namespace TheNorns
             if (fleet != null && !Compact && !Pvp && PowerRect.Contains(e.Location)) { fleet.Wheel(e.Delta); return; }   // the client module: the wheel flips clients
             if (ScrollEveO(e.Location, e.Delta)) { Render(); return; }   // Settings -> Carousel scrolls (EveO.cs)
             if (ScrollPage(e.Location, e.Delta)) { Render(); return; }   // General / Display / Modes / Data scroll
+            if (ScrollRecap(e.Location, e.Delta)) { Render(); return; }  // the fight recap's timeline (PvpHud.cs)
             if (ScrollStats(e.Location, e.Delta)) { Render(); return; }  // the Statistics list (Statistics.cs)
             if (settingsOpen && tabRow.Contains(e.Location)) { ScrollTabs(-Math.Sign(e.Delta)); Render(); return; }   // the wheel over the tabs scrolls them
             if (!settingsOpen || page != "about" || aboutView != "news") return;

@@ -165,7 +165,6 @@
   "cycles": "周期",
   "hits": "次命中",
   "New fight after": "新战斗间隔",
-  "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.": "这么长时间没有战斗行：下一行开始新的战斗，上一场的战斗总结关闭。",
   "Placeholders after": "占位显示间隔",
   "No combat line for this long: the HUD blocks go back to their placeholders.": "这么长时间没有战斗行：HUD 各块恢复为占位显示。",
   "Recap after": "战斗总结间隔",
@@ -207,5 +206,12 @@
   "fight {0}   first {1}   last {2}   {3}": "战斗 {0}   首行 {1}   末行 {2}   {3}",
   "target {0}   wreck shots {1}": "目标 {0}   攻击残骸 {1}",
   "kill {0}   killmails in the fight {1}": "击毁 {0}   本场击毁报告 {1}",
-  "skills {0}   kills {1}   killmails read {2}   {3}": "技能 {0}   击毁 {1}   击毁报告读取 {2}   {3}"
+  "skills {0}   kills {1}   killmails read {2}   {3}": "技能 {0}   击毁 {1}   击毁报告读取 {2}   {3}",
+  "Recap timeline rows": "总结时间线行数",
+  "The fight recap shows this many timeline rows; the wheel scrolls the rest. A saved picture always holds the whole timeline.": "战斗总结显示这么多行时间线，其余用滚轮滚动。保存的图片始终包含完整时间线。",
+  "Or weapon cycles": "或武器周期数",
+  "No hostile line for this long, or for the cycles below if longer: the fight is over, and the next line starts a new one. A gate jump or a fleet warp ends it at once.": "这么久没有敌对记录（若下方周期更长则按周期）：战斗结束，下一条记录开始新战斗。星门跳跃或舰队跃迁会立即结束战斗。",
+  "The fight is over after this many cycles of your slowest weapon with no hostile line, when that is longer than \"New fight after\".": "若你最慢武器的这么多个周期内没有敌对记录（且长于 \"New fight after\"），战斗结束。",
+  "Battle joins grids within": "战斗合并网格的间隔",
+  "Past fights (Show last fight recap): a fight that ended in a fleet warp and the next one within this time are one battle, one recap. A gate jump between them ends the battle.": "过去的战斗（Show last fight recap）：以舰队跃迁结束的战斗与此时间内的下一场合为一场战役、一个总结。其间的星门跳跃会结束该战役。"
 }

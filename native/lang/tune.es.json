@@ -165,7 +165,6 @@
   "cycles": "ciclos",
   "hits": "impactos",
   "New fight after": "Nuevo combate tras",
-  "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.": "Tanto tiempo sin línea de combate: la siguiente línea empieza un combate nuevo y el resumen del anterior se cierra.",
   "Placeholders after": "Marcadores tras",
   "No combat line for this long: the HUD blocks go back to their placeholders.": "Tanto tiempo sin línea de combate: los bloques del HUD vuelven a sus marcadores.",
   "Recap after": "Resumen tras",
@@ -207,5 +206,12 @@
   "fight {0}   first {1}   last {2}   {3}": "combate {0}   primera {1}   última {2}   {3}",
   "target {0}   wreck shots {1}": "objetivo {0}   disparos al pecio {1}",
   "kill {0}   killmails in the fight {1}": "derribo {0}   killmails en el combate {1}",
-  "skills {0}   kills {1}   killmails read {2}   {3}": "habilidades {0}   derribos {1}   killmails leídas {2}   {3}"
+  "skills {0}   kills {1}   killmails read {2}   {3}": "habilidades {0}   derribos {1}   killmails leídas {2}   {3}",
+  "Recap timeline rows": "Filas de la línea de tiempo",
+  "The fight recap shows this many timeline rows; the wheel scrolls the rest. A saved picture always holds the whole timeline.": "El resumen muestra tantas filas de la línea de tiempo; la rueda desplaza el resto. Una imagen guardada siempre contiene toda la línea de tiempo.",
+  "Or weapon cycles": "O ciclos de arma",
+  "No hostile line for this long, or for the cycles below if longer: the fight is over, and the next line starts a new one. A gate jump or a fleet warp ends it at once.": "Tanto tiempo sin línea hostil (o los ciclos de abajo, si es más): el combate termina y la siguiente línea empieza otro. Un salto de puerta o un warp de flota lo termina al instante.",
+  "The fight is over after this many cycles of your slowest weapon with no hostile line, when that is longer than \"New fight after\".": "El combate termina tras tantos ciclos de tu arma más lenta sin línea hostil, si eso es más que \"New fight after\".",
+  "Battle joins grids within": "La batalla une grids en",
+  "Past fights (Show last fight recap): a fight that ended in a fleet warp and the next one within this time are one battle, one recap. A gate jump between them ends the battle.": "Combates pasados (Show last fight recap): un combate que terminó en un warp de flota y el siguiente dentro de este tiempo son una batalla, un resumen. Un salto de puerta entre ellos termina la batalla."
 }

@@ -174,6 +174,19 @@ namespace TheNorns
             y += RowStep;
             LampRow(g, c, y, "pvp:recap", PvpFightRecap, L.T("Fight recap after the fight"));
             y += RowStep;
+            // a past fight's recap from the EVE logs (PvpHistory.cs; owner, 29.11.2026): the last one, or a day on the calendar
+            {
+                float kh2 = U(15);
+                var ck = new RectangleF(c.Right - kh2, y, kh2, kh2);
+                var lk = new RectangleF(c.Left, y, ck.Left - U(4) - c.Left, kh2);
+                string lt = pvpFightsBusy ? L.T("Reading logs…") : L.T("Show last fight recap");
+                WideKey(g, lk, MaterialIcon.Description, lt, false, hotSpot == "pvp:history:last", downSpot == "pvp:history:last");
+                AddKey("pvp:history:last", lk);
+                SquareKey(g, ck, MaterialIcon.Calendar, false, "pvp:history:cal", false);
+                y += kh2 + U(4);
+                if (pvpFightsNote != null) y = PvpDim(g, c, y, pvpFightsNote) + U(2);
+                y += U(2);
+            }
             // the EWAR pods' side of the body (PvpPods.cs)
             {
                 float ch = U(14), labelW = U(38), colW = (c.Width - labelW) / 3;

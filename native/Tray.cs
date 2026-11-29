@@ -58,7 +58,7 @@ namespace TheNorns
             menu.Opening += (s, e) =>
             {
                 trayShow.Text = Visible ? L.T("Hide") : L.T("Show");
-                trayCompact.Text = L.T("Compact mode"); trayCompact.Checked = Compact;
+                trayCompact.Text = L.T("Compact mode"); trayCompact.Checked = Compact; trayCompact.Enabled = ModeUsable;
                 trayPotato.Text = L.T("Potato mode"); trayPotato.Checked = Potato;
                 settings.Text = L.T("Settings"); statistics.Text = L.T("Statistics");
                 updates.Text = L.T("Check for updates"); exit.Text = L.T("Exit");

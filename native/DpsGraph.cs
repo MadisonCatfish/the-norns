@@ -119,7 +119,7 @@ namespace TheNorns
 
     static class GameLogParser
     {
-        static readonly Regex LineHead = new Regex(@"^\[\s*(\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2})\s*\]\s*\((combat|notify|bounty)\)\s*(.*)$");
+        static readonly Regex LineHead = new Regex(@"^\[\s*(\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2})\s*\]\s*\((combat|notify|bounty|None)\)\s*(.*)$");
         static readonly Regex Tag = new Regex("<[^>]*>");
         static readonly Regex Hit = new Regex(@"^(\d+)\s+(to|from)\s+(.+?)\s+-\s+(.+)$");
         static readonly Regex MissOut = new Regex(@"^Your (?:group of )?.+? misses (.+?) completely", RegexOptions.IgnoreCase);
@@ -146,7 +146,9 @@ namespace TheNorns
                     string other = m.Groups[3].Value.Trim();
                     // a wreck's name has " - " in it: "Wreck of: Ibis - Pilot[TICK](Caldari Rookie ship Wreck) - 150mm ... - Smashes"
                     // (owner's PvP log, 28.11.2026); the weapon is the part before the quality
-                    if (other.StartsWith("Wreck of:", StringComparison.OrdinalIgnoreCase) && parts.Length > 2)
+                    // so has a structure's: "3T7-M8 » E3UY-6 - Highway Express[ARTOS](Ansiblex Jump Bridge) - 720mm ... - Hits"
+                    // (owner's log, 28.11.2026): all before the weapon and the quality is the target
+                    if (parts.Length > 2)
                         other += " - " + string.Join(" - ", parts, 0, parts.Length - 2);
                     string weapon = parts.Length > 1 ? parts[parts.Length - 2].Trim() : "";
                     return new DmgEvent { T = t, Pilot = pilot, Out = m.Groups[2].Value == "to", Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
@@ -172,6 +174,11 @@ namespace TheNorns
                         return new BountyEvent { T = t, Pilot = pilot, Amount = amt };
                     }
                 }
+            }
+            else if (channel == "None")
+            {
+                var jm = Jumping.Match(text);
+                if (jm.Success) return new PvpEvent { T = t, Pilot = pilot, Kind = "jump", Dir = -1, Other = jm.Groups[2].Value.Trim(), Module = jm.Groups[1].Value.Trim() };
             }
             else if (channel == "notify")
             {
@@ -201,6 +208,10 @@ namespace TheNorns
         static readonly Regex CapShort = new Regex(@"^(.+?) requires ([\d\s .,]+) units of charge\. The capacitor has only ([\d\s .,]+) units");
         static readonly Regex DronesBack = new Regex(@"^All drones returning to drone bay", RegexOptions.IgnoreCase);
         static readonly Regex Lands = new Regex(@"^Interference from (.+?) - (.+?)'s warp prevents your sensors");
+        // the fight's grid is left (PvpHud.cs, owner 29.11.2026): a gate jump ("(None) Jumping from A to B"); a fleet warp
+        // ("Following X in warp") is a WarpFollowEvent, PvpFight.AsPvp. Not "Regrouping to X": in the owner's log of 28.11
+        // the shots on the same target went on after it
+        static readonly Regex Jumping = new Regex(@"^Jumping from (.+?) to (.+?)$");
         static string AfterDash(string text) { int i = text.LastIndexOf(" - ", StringComparison.Ordinal); return i > 0 ? text.Substring(i + 3).Trim() : null; }
         static PvpEvent PvpLine(DateTime t, string pilot, string text, string raw)
         {
@@ -347,7 +358,7 @@ namespace TheNorns
                             var obj = GameLogParser.ParseLine(lines[i].TrimEnd('\r'), kv.Key);
                 if (Tune.Enabled) Inspect.Line(kv.Key, lines[i].TrimEnd('\r'), obj);   // the Tuning window's inspector
                             var e = obj as DmgEvent;
-                            var pe = obj as PvpEvent;
+                            var pe = PvpFight.AsPvp(obj);
                             if (pe != null) PvpOut.Add(pe);   // PvP mode only; the lines below see it as before (no damage)
                             if (e != null)
                             {

@@ -42,6 +42,11 @@ namespace TheNorns
             // --selftest-pvplive <dir>: PvP mode on a log being written (a temp Gamelogs folder), the pick by a click (PvpHud.cs)
             int spl = Array.IndexOf(args, "--selftest-pvplive");
             if (spl >= 0 && args.Length > spl + 1) { DpsForm.SelfTestPvpLive(args[spl + 1]); return; }
+            // --pvp-replay <log> <dir>: a real game log through PvP mode, offline: the HUD and the recap of each fight as PNGs
+            int rph = Array.IndexOf(args, "--pvp-history");
+            if (rph >= 0 && args.Length > rph + 2) { DpsForm.ReplayHistory(args[rph + 1], args[rph + 2], args.Length > rph + 5 ? new[] { args[rph + 3], args[rph + 4], args[rph + 5] } : null); return; }
+            int rpl = Array.IndexOf(args, "--pvp-replay");
+            if (rpl >= 0 && args.Length > rpl + 2) { DpsForm.ReplayPvp(args[rpl + 1], args[rpl + 2]); return; }
             int spf = Array.IndexOf(args, "--selftest-pvpfit");
             if (spf >= 0 && args.Length > spf + 3) { PvpFit.SelfTest(args[spf + 1], args[spf + 2], args[spf + 3]); return; }
             // --demo-anim <dir> [scene]: the site's short recordings, frames as PNGs (Anim.cs)

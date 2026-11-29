@@ -22,10 +22,22 @@ namespace TheNorns
         public bool Scroll;
         public string Icon;            // a Material Icons path in place of the function symbol
         public ICardContent Content;   // drawn below the title line in place of the text (the calendar)
+        // the mouse moves the card by its title band and its frame (owner, 29.11.2026: the fights' calendar); the place,
+        // against the main window, is kept for the next opening while the app runs
+        public bool Movable;
+        public Point? MovedBy;
+        public Action<Point> Moved;   // the owner of the card keeps MovedBy for the next one
     }
 
     // what a card can show instead of its text: painted into the card's area (card px), with the mouse over it; a click
     // returns true when it changed something
+    // a card content that takes the keyboard (the fights' calendar's time fields): true = the key was its
+    interface ICardKeys
+    {
+        bool KeyDown(Keys k);
+        bool KeyChar(char c);
+    }
+
     interface ICardContent
     {
         void Paint(Graphics g, RectangleF area, PointF? hover);
@@ -69,7 +81,8 @@ namespace TheNorns
         static float U(float v) { return v * Theme.K * DpsForm.UiScale; }
         static float Margin { get { return U(26); } }   // room for the shadow and the perspective
         static SizeF CardSize(Size main, FormulaText t) { return new SizeF(main.Width * 0.85f, main.Height * t.Height); }
-        static PointF CardOffset(Size main, FormulaText t) { var c = CardSize(main, t); return new PointF(main.Width - c.Width + U(12), main.Height - c.Height + U(12)); }
+        // a card taller than the main window (the fights' calendar on a short PvP window) hangs from its top, not above it
+        static PointF CardOffset(Size main, FormulaText t) { var c = CardSize(main, t); return new PointF(main.Width - c.Width + U(12), c.Height > main.Height ? U(12) : main.Height - c.Height + U(12)); }
         static RectangleF CloseIn(SizeF card) { return new RectangleF(card.Width - U(3.5f) - U(9) - U(14.2f), U(3.5f) + U(9), U(14.2f), U(28)); }
 
         readonly FormulaText text;
@@ -91,6 +104,8 @@ namespace TheNorns
             AutoScaleMode = AutoScaleMode.None; KeyPreview = true; Text = L.T(text.Title);
             Size = new Size(cardPx.Width + 2 * (int)Margin, cardPx.Height + 2 * (int)Margin);
             Location = new Point(main.Left + (int)(off.X - Margin), main.Top + (int)(off.Y - Margin));
+            this.main = main;
+            if (text.Movable && text.MovedBy != null) Location = OnScreen(new Point(main.Left + text.MovedBy.Value.X, main.Top + text.MovedBy.Value.Y));
             timer.Tick += (s, e) => Render();
             timer.Start();
         }
@@ -110,9 +125,40 @@ namespace TheNorns
             if (current == this) current = null;
             base.OnFormClosing(e);
         }
-        protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Escape) Close(); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            var k = text.Content as ICardKeys;
+            if (k != null && k.KeyDown(e.KeyCode)) { e.Handled = e.SuppressKeyPress = true; Redraw(); return; }
+            if (e.KeyCode == Keys.Escape) Close();
+        }
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            base.OnKeyPress(e);
+            var k = text.Content as ICardKeys;
+            if (k != null && k.KeyChar(e.KeyChar)) { e.Handled = true; Redraw(); }
+        }
 
         RectangleF CardRect { get { return new RectangleF(Margin, Margin, cardPx.Width, cardPx.Height); } }
+        // the drag: the title band (above its line) and the frame round the glass, not the Close key
+        readonly Form main;
+        Point? dragFrom; Point dragAt;
+        bool DragZone(Point e)
+        {
+            if (!text.Movable || !CardRect.Contains(e) || CloseRect.Contains(e)) return false;
+            var p = new PointF(e.X - Margin, e.Y - Margin);
+            return p.Y < CloseIn(cardPx).Bottom + U(8) || !GlassIn(cardPx).Contains(p);
+        }
+        // at least a third of the card stays on a screen
+        Point OnScreen(Point at)
+        {
+            var r = new Rectangle(at.X + (int)Margin, at.Y + (int)Margin, cardPx.Width, cardPx.Height);
+            var wa = Screen.FromRectangle(r).WorkingArea;
+            int keepX = cardPx.Width / 3, keepY = (int)U(40);
+            int x = Math.Max(wa.Left - cardPx.Width + keepX, Math.Min(wa.Right - keepX, r.X));
+            int y = Math.Max(wa.Top, Math.Min(wa.Bottom - keepY, r.Y));
+            return new Point(x - (int)Margin, y - (int)Margin);
+        }
         RectangleF CloseRect { get { var c = CloseIn(cardPx); c.Offset(Margin, Margin); return c; } }
 
         protected override void WndProc(ref Message m)
@@ -135,6 +181,14 @@ namespace TheNorns
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (dragFrom != null)
+            {
+                var c = new Point(Left + e.X, Top + e.Y);   // the mouse on the screen (a borderless card: client = window)
+                Location = OnScreen(new Point(dragAt.X + c.X - dragFrom.Value.X, dragAt.Y + c.Y - dragFrom.Value.Y));
+                if (main != null && !main.IsDisposed) { text.MovedBy = new Point(Left - main.Left, Top - main.Top); if (text.Moved != null) text.Moved(text.MovedBy.Value); }
+                Render();
+                return;
+            }
             if (grip != null) { PullBar(e.Y - Margin); return; }
             var p = new PointF(e.X - Margin, e.Y - Margin);
             lightAt = !DpsForm.Potato && GlassIn(cardPx).Contains(p) ? (PointF?)p : null;
@@ -156,6 +210,7 @@ namespace TheNorns
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left) return;
             if (CloseRect.Contains(e.Location)) { downClose = true; Redraw(); return; }
+            if (DragZone(e.Location)) { dragFrom = new Point(Left + e.X, Top + e.Y); dragAt = Location; return; }
             var a = TextArea(cardPx); float px = e.X - Margin, py = e.Y - Margin;
             if (text.Scroll && maxScroll > 0 && px >= a.Right - U(8) && px <= a.Right + U(4) && py >= a.Top && py <= a.Bottom)
             {
@@ -173,6 +228,7 @@ namespace TheNorns
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (dragFrom != null) { dragFrom = null; return; }
             if (grip != null) { grip = null; return; }
             bool was = downClose; downClose = false;
             if (!was && e.Button == MouseButtons.Left && text.Content != null) text.Content.Click(new PointF(e.X - Margin, e.Y - Margin));
@@ -180,6 +236,40 @@ namespace TheNorns
             if (was && e.Button == MouseButtons.Left && CloseRect.Contains(e.Location)) Close();
         }
         void Redraw() { if (card != null) { card.Dispose(); card = null; } Render(); }
+        // selftest: a drag by the title band, then a drag that starts on the glass (no move); the place kept for the next card
+        internal static string TestDrag(Form main, Func<FormulaText> make)
+        {
+            var r = new System.Text.StringBuilder();
+            var w = new FormulaWindow(main, make());
+            try
+            {
+                var at0 = w.Location;
+                var title = new Point((int)(w.Margin2 + w.cardPx.Width / 2), (int)(w.Margin2 + U(14)));
+                w.OnMouseDown(new MouseEventArgs(MouseButtons.Left, 1, title.X, title.Y, 0));
+                w.OnMouseMove(new MouseEventArgs(MouseButtons.Left, 0, title.X - 40, title.Y + 30, 0));
+                w.OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, title.X - 40, title.Y + 30, 0));
+                var at1 = w.Location;
+                r.AppendLine("drag by the title, 40 px left, 30 px down: " + (at1.X == at0.X - 40 && at1.Y == at0.Y + 30 ? "PASS" : "FAIL " + at0 + " -> " + at1));
+                var glass = new Point((int)(w.Margin2 + w.cardPx.Width / 2), (int)(w.Margin2 + w.cardPx.Height / 2));
+                w.OnMouseDown(new MouseEventArgs(MouseButtons.Left, 1, glass.X, glass.Y, 0));
+                w.OnMouseMove(new MouseEventArgs(MouseButtons.Left, 0, glass.X + 50, glass.Y + 50, 0));
+                r.AppendLine("a press on the calendar's glass does not move it: " + (w.Location == at1 ? "PASS" : "FAIL"));
+                w.OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, glass.X + 50, glass.Y + 50, 0));
+                var w2 = new FormulaWindow(main, make());
+                r.AppendLine("the next opening is where it was moved: " + (w2.Location == at1 ? "PASS" : "FAIL " + w2.Location + " vs " + at1));
+                w2.Dispose();
+                var fixedCard = new FormulaWindow(main, FormulaWindow.Vorton);
+                var f0 = fixedCard.Location;
+                fixedCard.OnMouseDown(new MouseEventArgs(MouseButtons.Left, 1, title.X, title.Y, 0));
+                fixedCard.OnMouseMove(new MouseEventArgs(MouseButtons.Left, 0, title.X - 40, title.Y + 30, 0));
+                fixedCard.OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, title.X - 40, title.Y + 30, 0));
+                r.AppendLine("the formula cards stay where they are: " + (fixedCard.Location == f0 ? "PASS" : "FAIL"));
+                fixedCard.Dispose();
+            }
+            finally { w.Dispose(); }
+            return r.ToString();
+        }
+        float Margin2 { get { return Margin; } }
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);

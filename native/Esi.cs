@@ -64,6 +64,9 @@ namespace TheNorns
             public long VictimId; public string Victim;   // Victim null: no character (a structure), or the name not read
             public int ShipType;
             public bool Mine;                              // the pilot is the victim (a loss), not an attacker
+            public double MyDamage;                        // the pilot's damage on the victim, as the killmail says
+            public bool FinalBlow;                         // the pilot dealt the final blow
+            public int Attackers;                          // all on the killmail
         }
         public enum KillState { Unknown, NoScope, Checking, Found, None }
 
@@ -75,6 +78,7 @@ namespace TheNorns
         static string FilePath { get { return Path.Combine(AppInfo.DataDir, "esi_pilots.json"); } }
         static bool offline;
         public static bool Offline { get { return offline || DpsForm.SelfTesting; } set { offline = value; } }   // the self-test: no network, no file
+        public static bool FileOnly;   // --pvp-replay: the characters' saved skills from the file, read only (still no network, no save)
 
         public static List<Pilot> Pilots { get { lock (sync) { Load(); return pilots.ToList(); } } }
 
@@ -313,6 +317,15 @@ namespace TheNorns
                                 ShipType = Convert.ToInt32(v["ship_type_id"]),
                             };
                             k.Mine = k.VictimId == p.Id;
+                            var atk = (km.ContainsKey("attackers") ? km["attackers"] as object[] : null) ?? new object[0];
+                            k.Attackers = atk.Length;
+                            foreach (var ao in atk)
+                            {
+                                var a = ao as Dictionary<string, object>;
+                                if (a == null || !a.ContainsKey("character_id") || Convert.ToInt64(a["character_id"]) != p.Id) continue;
+                                k.MyDamage = a.ContainsKey("damage_done") ? Convert.ToDouble(a["damage_done"], CultureInfo.InvariantCulture) : 0;
+                                k.FinalBlow = a.ContainsKey("final_blow") && Convert.ToBoolean(a["final_blow"]);
+                            }
                             fresh.Add(k);
                         }
                         // the victims' names: one public call for all of them
@@ -398,7 +411,7 @@ namespace TheNorns
         {
             if (pilots != null) return;
             pilots = new List<Pilot>();
-            if (Offline) return;
+            if (Offline && !FileOnly) return;
             try
             {
                 if (!File.Exists(FilePath)) return;

@@ -353,7 +353,7 @@ namespace TheNorns
     // Monday, six weeks of days; a dot in the accent under a day with a session; the period as an accent band, its ends lit.
     // The first click picks a day, the second the other end of the period; Today, Quarter and Year pick in one click (the
     // quarter and the year of the month shown; owner, 31.10.2026); "All sessions" clears it
-    class SessionCalendar : ICardContent
+    class SessionCalendar : ICardContent, ICardKeys
     {
         public IEnumerable<RectangleF> Keys { get { return spots.Where(x => !x.Item1.StartsWith("day:")).Select(x => x.Item2); } }
         public RectangleF? Spot(string id) { var s = spots.FirstOrDefault(x => x.Item1 == id); return s == null ? (RectangleF?)null : s.Item2; }   // --demo-anim
@@ -362,6 +362,72 @@ namespace TheNorns
         public DateTime? From, To;
         public HashSet<DateTime> Days = new HashSet<DateTime>();
         public Action Changed;
+        public bool OneDay;   // the fights' calendar (PvpHistory.cs): a click picks one day; no period keys, only Today
+        public DateTime? TodayIs;   // "today" for this calendar (the fights': the EVE day); null: the PC's
+        DateTime Today { get { return TodayIs ?? DateTime.Today; } }
+        // the fights' calendar: a start and an end time typed on the picked day, and "Show recap" (owner, 29.11.2026)
+        public string FromText = "", ToText = "";
+        public Func<DateTime, TimeSpan, TimeSpan, string> ShowRange;   // null: shown; else why not
+        // the last 30, 60 or 90 minutes up to now, in one click (owner, 29.11.2026); 0: none picked
+        public int LastMins;
+        public DateTime? NowIs;   // "now" for these keys (EVE time); null: the clock. Selftest
+        void ShowLast(int mins)
+        {
+            var now = NowIs ?? DateTime.UtcNow;
+            var a = now.AddMinutes(-mins);
+            From = To = a.Date; Month = new DateTime(a.Year, a.Month, 1); picking = false; focus = -1;
+            FromText = a.ToString("HH:mm", CultureInfo.InvariantCulture); ToText = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            rangeNote = ShowRange == null ? null : ShowRange(a.Date, a.TimeOfDay, now.TimeOfDay);
+            LastMins = mins;
+        }
+        int focus = -1;          // 0: the start field, 1: the end field
+        bool fresh;              // the field just got the focus: the first key replaces its text
+        string rangeNote;        // why the time was not shown
+
+        // hours and minutes only (owner, 29.11.2026): "23:36", "2336", "9:05", "905"
+        static TimeSpan? ParseTime(string s)
+        {
+            var d = new string((s ?? "").Where(char.IsDigit).ToArray());
+            if (d.Length == 3) d = "0" + d;
+            if (d.Length != 4) return null;
+            int h = int.Parse(d.Substring(0, 2)), m = int.Parse(d.Substring(2, 2));
+            if (h > 23 || m > 59) return null;
+            return new TimeSpan(h, m, 0);
+        }
+        void ApplyRange()
+        {
+            focus = -1;
+            if (From == null) { rangeNote = L.T("Pick a day first."); return; }
+            var a = ParseTime(FromText); var b = ParseTime(ToText);
+            if (a == null || b == null) { rangeNote = L.T("Times as 23:36, EVE time."); return; }
+            FromText = a.Value.ToString(@"hh\:mm"); ToText = b.Value.ToString(@"hh\:mm");
+            // the end minute counts whole: To 10:45 takes the lines up to 10:45:59
+            rangeNote = ShowRange == null ? null : ShowRange(From.Value, a.Value, b.Value.Add(TimeSpan.FromSeconds(59)));
+        }
+        public bool KeyDown(System.Windows.Forms.Keys k)
+        {
+            if (focus < 0) return false;
+            if (k == System.Windows.Forms.Keys.Enter) { ApplyRange(); return true; }
+            if (k == System.Windows.Forms.Keys.Escape) { focus = -1; return true; }
+            if (k == System.Windows.Forms.Keys.Tab) { focus = 1 - focus; fresh = true; return true; }
+            if (k == System.Windows.Forms.Keys.Back)
+            {
+                if (fresh) { SetField(""); fresh = false; }
+                else { var t = focus == 0 ? FromText : ToText; if (t.Length > 0) SetField(t.Substring(0, t.Length - 1)); }
+                return true;
+            }
+            return false;
+        }
+        public bool KeyChar(char c)
+        {
+            if (focus < 0 || !(char.IsDigit(c) || c == ':')) return focus >= 0;
+            var t = fresh ? "" : focus == 0 ? FromText : ToText;
+            fresh = false;
+            if (t.Length < 5) SetField(t + c);
+            rangeNote = null;
+            return true;
+        }
+        void SetField(string v) { if (focus == 0) FromText = v; else ToText = v; }
         bool picking;
         readonly List<Tuple<string, RectangleF>> spots = new List<Tuple<string, RectangleF>>();
         static float U(float v) { return v * Theme.K * DpsForm.UiScale; }
@@ -431,7 +497,7 @@ namespace TheNorns
                 }
                 else if (h)
                     using (var p = Theme.Round(pill, U(3), 0.6f)) using (var b = new SolidBrush(Color.FromArgb(30, BodyTheme.Ink))) g.FillPath(b, p);
-                if (day == DateTime.Today && !end)
+                if (day == Today && !end)
                     using (var p = Theme.Round(pill, U(3), 0.6f)) using (var pen = new Pen(Color.FromArgb(150, BodyTheme.Accent), 1f)) g.DrawPath(pen, p);
                 var dt = day.Day.ToString(CultureInfo.InvariantCulture);
                 var ds = g.MeasureString(dt, nf, 1000, StringFormat.GenericTypographic);
@@ -446,13 +512,58 @@ namespace TheNorns
             y += 6 * ch + U(4);
 
             // what is shown, and the All sessions key
-            var note = picking ? L.T("Now the other end of the period.") : L.T("Click a day, or two days for a period.");
-            using (var b = new SolidBrush(Color.FromArgb(130, BodyTheme.Ink))) g.DrawString(note, DpsForm.TextFont(note, U(7.2f)), b, a.Left, y, StringFormat.GenericTypographic);
+            var note = OneDay ? (rangeNote ?? (From != null && !Days.Contains(From.Value) ? L.T("No fights on this day.") : L.T("Click a day with a dot: its last fight, or type a time below."))) : picking ? L.T("Now the other end of the period.") : L.T("Click a day, or two days for a period.");
+            var hintF = DpsForm.TextFont(note, U(7.2f));
+            for (float ns = 7.0f; ns >= 5.6f && g.MeasureString(note, hintF, 10000, StringFormat.GenericTypographic).Width > a.Width; ns -= 0.2f) hintF = DpsForm.TextFont(note, U(ns));
+            using (var b = new SolidBrush(rangeNote != null ? Color.FromArgb(230, 0xE5, 0x4B, 0x4B) : Color.FromArgb(130, BodyTheme.Ink))) g.DrawString(note, hintF, b, a.Left, y, StringFormat.GenericTypographic);
+            // the fights' calendar: the time row (From, To, Show recap) over Today, the full width (owner, 29.11.2026:
+            // back to today in one click; a start and an end typed by hand)
+            if (OneDay)
+            {
+                float ry = a.Bottom - 2 * keyH - U(5);
+                var lf = DpsForm.TextFont("From", U(7));
+                float x = a.Left;
+                for (int f = 0; f < 2; f++)
+                {
+                    var lab = f == 0 ? L.T("From") : L.T("To");
+                    float lw = g.MeasureString(lab, lf, 1000, StringFormat.GenericTypographic).Width;
+                    using (var b = new SolidBrush(Color.FromArgb(150, BodyTheme.Ink))) g.DrawString(lab, lf, b, x, ry + (keyH - lf.GetHeight(g)) / 2, StringFormat.GenericTypographic);
+                    x += lw + U(4);
+                    var box = new RectangleF(x, ry, U(32), keyH);
+                    bool on = focus == f, h = spot("tf:" + f, box);
+                    using (var p = Theme.Round(box, U(3), 0.6f))
+                    {
+                        using (var b = new SolidBrush(Color.FromArgb(on ? 34 : h ? 24 : 14, BodyTheme.Ink))) g.FillPath(b, p);
+                        using (var pen = new Pen(on ? BodyTheme.Accent : Color.FromArgb(50, BodyTheme.Ink), on ? 1.4f : 1f)) g.DrawPath(pen, p);
+                    }
+                    var tv = f == 0 ? FromText : ToText;
+                    var tf = NornsFonts.Screen(U(6.8f));
+                    var ts = (tv.Length == 0 && !on ? "--:--" : tv) + (on && !fresh ? "_" : "");
+                    using (var b = new SolidBrush(on && fresh ? BodyTheme.Accent : tv.Length == 0 ? Color.FromArgb(80, BodyTheme.Ink) : BodyTheme.Ink))
+                        g.DrawString(ts, tf, b, box.Left + U(4), box.Top + (box.Height - tf.GetHeight(g)) / 2, StringFormat.GenericTypographic);
+                    x = box.Right + U(6);
+                }
+                var sk = new RectangleF(x, ry, a.Right - x, keyH);
+                DpsForm.WideKey(g, sk, MaterialIcon.Description, L.T("Show recap"), false, spot("range", sk), false);
+                // the last 1.5 h, 1 h, 30 min up to now, the largest first, then Today at the right (owner, 29.11.2026;
+                // Today the wider, for its mark)
+                var lasts = new[] { Tuple.Create("last:90", L.T("1.5 h")), Tuple.Create("last:60", L.T("1 h")), Tuple.Create("last:30", L.T("30 min")) };
+                float gap = U(4), unit = (a.Width - 3 * gap) / 4.6f, kx = a.Left, ky = a.Bottom - keyH;
+                foreach (var l in lasts)
+                {
+                    var lk = new RectangleF(kx, ky, unit, keyH);
+                    DpsForm.WideKey(g, lk, null, l.Item2, LastMins == int.Parse(l.Item1.Substring(5)), spot(l.Item1, lk), false);
+                    kx = lk.Right + gap;
+                }
+                var tk = new RectangleF(kx, ky, a.Right - kx, keyH);
+                DpsForm.WideKey(g, tk, MaterialIcon.Calendar, L.T("Today"), LastMins == 0 && From == Today && To == Today, spot("today", tk), false);
+                return;
+            }
             // Today, Quarter, Year in a row, lit while they are what is picked; All sessions under them
             DateTime q0 = QuarterOf(Month), y0 = new DateTime(Month.Year, 1, 1);
             var picks = new[]
             {
-                Tuple.Create("today", L.T("Today"), From == DateTime.Today && To == DateTime.Today),
+                Tuple.Create("today", L.T("Today"), From == Today && To == Today),
                 Tuple.Create("quarter", L.T("Quarter"), From == q0 && To == q0.AddMonths(3).AddDays(-1)),
                 Tuple.Create("year", L.T("Year"), From == y0 && To == y0.AddYears(1).AddDays(-1)),
             };
@@ -472,14 +583,19 @@ namespace TheNorns
         public bool Click(PointF p)
         {
             var hit = spots.FirstOrDefault(s => s.Item2.Contains(p));
-            if (hit == null) return false;
+            if (hit == null) { if (focus >= 0) { focus = -1; return true; } return false; }
             var id = hit.Item1;
+            if (id.StartsWith("last:")) { ShowLast(int.Parse(id.Substring(5))); return true; }
+            LastMins = 0;
+            if (id == "tf:0" || id == "tf:1") { focus = id == "tf:0" ? 0 : 1; fresh = true; rangeNote = null; return true; }
+            if (id == "range") { ApplyRange(); return true; }
+            focus = -1;
             if (id == "prev") Month = Month.AddMonths(-1);
             else if (id == "next") Month = Month.AddMonths(1);
             else if (id == "all") { From = To = null; picking = false; if (Changed != null) Changed(); }
             else if (id == "today" || id == "quarter" || id == "year")
             {
-                if (id == "today") { Month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); From = To = DateTime.Today; }
+                if (id == "today") { Month = new DateTime(Today.Year, Today.Month, 1); From = To = Today; }
                 else if (id == "quarter") { From = QuarterOf(Month); To = From.Value.AddMonths(3).AddDays(-1); }
                 else { From = new DateTime(Month.Year, 1, 1); To = From.Value.AddYears(1).AddDays(-1); }
                 picking = false;
@@ -488,7 +604,8 @@ namespace TheNorns
             else if (id.StartsWith("day:"))
             {
                 var day = DateTime.ParseExact(id.Substring(4), "yyyyMMdd", CultureInfo.InvariantCulture);
-                if (!picking || From == null) { From = To = day; picking = true; }
+                if (OneDay) { if (!Days.Contains(day)) return true; From = To = day; picking = false; }
+                else if (!picking || From == null) { From = To = day; picking = true; }
                 else { if (day < From.Value) { To = From; From = day; } else To = day; picking = false; }
                 if (day.Month != Month.Month) Month = new DateTime(day.Year, day.Month, 1);
                 if (Changed != null) Changed();

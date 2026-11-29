@@ -165,7 +165,6 @@
   "cycles": "циклів",
   "hits": "влучань",
   "New fight after": "Новий бій після",
-  "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.": "Стільки часу без рядка бою: наступний рядок починає новий бій, а підсумок попереднього закривається.",
   "Placeholders after": "Заглушки після",
   "No combat line for this long: the HUD blocks go back to their placeholders.": "Стільки часу без рядка бою: блоки HUD знову показують заглушки.",
   "Recap after": "Підсумок після",
@@ -207,5 +206,12 @@
   "fight {0}   first {1}   last {2}   {3}": "бій {0}   перший {1}   останній {2}   {3}",
   "target {0}   wreck shots {1}": "ціль {0}   постріли по wreck {1}",
   "kill {0}   killmails in the fight {1}": "кіл {0}   killmails у бою {1}",
-  "skills {0}   kills {1}   killmails read {2}   {3}": "skills {0}   кіли {1}   killmails прочитано {2}   {3}"
+  "skills {0}   kills {1}   killmails read {2}   {3}": "skills {0}   кіли {1}   killmails прочитано {2}   {3}",
+  "Recap timeline rows": "Рядки таймлайну підсумку",
+  "The fight recap shows this many timeline rows; the wheel scrolls the rest. A saved picture always holds the whole timeline.": "Підсумок бою показує стільки рядків таймлайну; колесо прокручує решту. Збережене зображення завжди містить увесь таймлайн.",
+  "Or weapon cycles": "Або циклів зброї",
+  "No hostile line for this long, or for the cycles below if longer: the fight is over, and the next line starts a new one. A gate jump or a fleet warp ends it at once.": "Стільки часу без ворожого рядка (або циклів нижче, якщо довше): бій закінчено, наступний рядок починає новий. Стрибок через ворота або варп флоту закінчує його одразу.",
+  "The fight is over after this many cycles of your slowest weapon with no hostile line, when that is longer than \"New fight after\".": "Бій закінчено після стількох циклів вашої найповільнішої зброї без ворожого рядка, якщо це довше за \"New fight after\".",
+  "Battle joins grids within": "Бій об'єднує гріди протягом",
+  "Past fights (Show last fight recap): a fight that ended in a fleet warp and the next one within this time are one battle, one recap. A gate jump between them ends the battle.": "Минулі бої (Show last fight recap): бій, що закінчився варпом флоту, і наступний у межах цього часу — одна битва, один підсумок. Стрибок через ворота між ними закінчує битву."
 }

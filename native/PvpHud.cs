@@ -36,6 +36,9 @@ namespace TheNorns
         public readonly List<PvpEvent> Others = new List<PvpEvent>();   // tackle, neut, nos, reps, capacitor
         public DateTime Last = DateTime.MinValue, First = DateTime.MinValue;
         public string Target, TargetShip, TargetName;   // the last ship shot, as the log names it
+        // the last ship with a pilot shot ("Name[TICK](Ship)"): the recap and the killmail match. Shots at drones come
+        // after it in a real log (29.11.2026: four misses on a Hornet II ended a fight on an Exequror Navy Issue)
+        public string Foe, FoeShip, FoeName;
         public DateTime? WreckAt;                        // my last shots hit a wreck: the first of them (not a kill)
         public string WreckOf; public int WreckVolleys;
         // the kills of this fight from EVE killmails (CheckKills); TargetKill: the one of the last ship shot
@@ -44,7 +47,7 @@ namespace TheNorns
         public Esi.Kill TargetKill;
         public Esi.Kill Loss;                            // my own ship's killmail in this fight (owner, 29.11.2026)
 
-        public void Clear() { Events.Clear(); Others.Clear(); Last = First = DateTime.MinValue; Target = TargetShip = TargetName = WreckOf = null; WreckAt = null; WreckVolleys = 0; dronePeak.Clear(); KillState = Esi.KillState.Unknown; Kills = new List<Esi.Kill>(); TargetKill = null; Loss = null; }
+        public void Clear() { Events.Clear(); Others.Clear(); Last = First = DateTime.MinValue; Target = TargetShip = TargetName = Foe = FoeShip = FoeName = WreckOf = null; WreckAt = null; WreckVolleys = 0; dronePeak.Clear(); KillState = Esi.KillState.Unknown; Kills = new List<Esi.Kill>(); TargetKill = null; Loss = null; LeftAt = null; LeftHow = null; clock.Clear(); }
 
         // the killmails of this fight's pilot from its first to its last line; the target's: its ship type and, when the
         // killmail names a character, the pilot's name as the log writes it
@@ -58,22 +61,74 @@ namespace TheNorns
             // only my loss so far: the enemy's kill is still looked for (in the watch time), or there is none
             if (KillState == Esi.KillState.Found && Kills.Count == 0)
                 KillState = (now - Last).TotalMinutes < Esi.KillWatchMin ? Esi.KillState.Checking : Esi.KillState.None;
-            int tid = PvpDb.IdOf(TargetShip);
-            TargetKill = Kills.LastOrDefault(k => k.ShipType == tid && tid > 0 && (k.Victim == null || TargetName == null || string.Equals(k.Victim, TargetName, StringComparison.OrdinalIgnoreCase)));
+            int tid = PvpDb.IdOf(FoeShip);
+            TargetKill = Kills.LastOrDefault(k => k.ShipType == tid && tid > 0 && (k.Victim == null || FoeName == null || string.Equals(k.Victim, FoeName, StringComparison.OrdinalIgnoreCase)));
+        }
+        // a kill row's right column: my damage on it (from the killmail) and FB when I dealt the final blow
+        public static string KillRight(Esi.Kill k)
+        {
+            if (k.MyDamage <= 0 && !k.FinalBlow) return null;
+            return (k.MyDamage > 0 ? k.MyDamage.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ") : "") + (k.FinalBlow ? (k.MyDamage > 0 ? " · " : "") + L.T("FB") : "");
         }
         public static string KillWho(Esi.Kill k) { return (k.Victim ?? "?") + " (" + (PvpDb.NameOf(k.ShipType) ?? "#" + k.ShipType) + ")"; }
 
         void Touch(DateTime t)
         {
-            if (Last != DateTime.MinValue && (t - Last).TotalSeconds > GapS) Clear();
+            if (!Whole && Last != DateTime.MinValue && (LeftAt != null && t > LeftAt.Value || (t - Last).TotalSeconds > QuietS)) Clear();
             if (First == DateTime.MinValue || t < First) First = t;
             if (t > Last) Last = t;
         }
 
+        // a fleet warp ("Following X in warp", a WarpFollowEvent for the anomaly tracker) as a PvP line: the grid is left
+        public static PvpEvent AsPvp(object o)
+        {
+            var pe = o as PvpEvent;
+            if (pe != null) return pe;
+            var w = o as WarpFollowEvent;
+            return w == null ? null : new PvpEvent { T = w.T, Pilot = w.Pilot, Kind = "warp", Dir = -1, Other = w.Leader };
+        }
+
+        // the fight's end (owner, 29.11.2026, the INIT. fleet fight of 28.11): a gate jump or a fleet warp / regroup leaves
+        // the grid: the fight is over at once, the next hostile line starts a new one. Else no hostile line for the quiet
+        // time: Tuning "New fight after" (30 s) or that many cycles of the slowest weapon, the longer (720mm artillery
+        // fires each 10 s or so: 30 s was 3 volleys)
+        public DateTime? LeftAt; public string LeftHow;
+        // a past battle or a time picked on the calendar (PvpHistory.cs): one recap whatever the warps and pauses; the
+        // fleet warps and gate jumps are timeline rows
+        public bool Whole;
+        readonly CycleClock clock = new CycleClock();
+        public double QuietS { get { return Math.Max(GapS, Tune.PvpGapCycles.V * clock.Slowest()); } }
+        // a ship with a pilot, or an NPC (no brackets); not a structure or a deployable ("Highway[ARTOS](Ansiblex Jump
+        // Bridge)", "Mobile Large Warp Disruptor I[F4L5E](...)"): its type is no ship in pvp_db, or its name is its type
+        public static bool NotAShip(string other)
+        {
+            var ship = ShipOf(other);
+            if (ship == null || IsWreck(other)) return false;
+            if (string.Equals(NameOf(other), ship, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!PvpDb.Loaded) return false;
+            string table; PvpDb.Find(ship, out table);
+            return table != "ships";
+        }
+
+        // a grid line keeps the fight: one is on, the grid not left, within the quiet time
+        public bool GridLineKeeps(DateTime t) { return Last != DateTime.MinValue && (Whole || LeftAt == null && t >= Last && (t - Last).TotalSeconds <= QuietS); }
+
         public void Add(PvpEvent e)
         {
+            if (e.Kind == "warp" || e.Kind == "jump")
+            {
+                if (Whole) { if (Last != DateTime.MinValue) Others.Add(e); return; }
+                if (Last != DateTime.MinValue && LeftAt == null && e.T >= Last) { LeftAt = e.T; LeftHow = e.Kind; }
+                return;
+            }
             if (e.Kind == "drones_back") { dronePeak.Clear(); return; }   // recalled: the next drones are counted anew
+            // one pilot's tackle on another on the grid (fleet fights): the fight goes on while the fleets fight, but such a
+            // line does not start one (owner's log 28.11: 33 s between my volleys, the grid's scrams all along)
+            if (e.Dir == 0 && (e.Kind == "scram" || e.Kind == "point") && GridLineKeeps(e.T)) { if (e.T > Last) Last = e.T; return; }
             if (e.Dir == 0) return;                                        // one fleet member on another, or a neut without colour
+            // remote reps and capacitor are friendly: they neither start nor keep a fight (owner's log 28.11: the fleet's
+            // logi repaired for 2 min after the warp, and a new "fight" replaced the recap); in a fight they count
+            if (e.Kind == "rep" || e.Kind == "cap") { if (GridLineKeeps(e.T) || Last != DateTime.MinValue && LeftAt == null && e.T <= Last) Others.Add(e); return; }
             Touch(e.T);
             Others.Add(e);
         }
@@ -89,8 +144,10 @@ namespace TheNorns
             // a miss names its weapon after " - " (DmgEvent.MissWeapon); the drone's own miss line names the drone
             if (string.IsNullOrEmpty(e.Weapon) && !string.IsNullOrEmpty(e.MissWeapon))
                 e = new DmgEvent { T = e.T, Pilot = e.Pilot, Out = e.Out, Amount = e.Amount, Quality = e.Quality, Weapon = e.MissWeapon, Other = e.Other };
+            if (NotAShip(e.Other)) return;   // a structure or a deployable: no PvP fight
             Touch(e.T);
             Events.Add(e);
+            if (e.Out && !IsWreck(e.Other) && !string.IsNullOrEmpty(e.Weapon)) clock.Add(IsDrone(e.Weapon) ? e.Weapon : WeaponGroup(e.Weapon), e.T);
             if (!e.Out || string.IsNullOrEmpty(e.Other)) return;
             if (IsWreck(e.Other))
             {
@@ -100,7 +157,34 @@ namespace TheNorns
                 return;
             }
             Target = e.Other; TargetShip = ShipOf(e.Other); TargetName = NameOf(e.Other); WreckAt = null; WreckOf = null;
+            if (TargetShip != null) { Foe = Target; FoeShip = TargetShip; FoeName = TargetName; }
         }
+
+        // the fit in Settings is not the ship in the log (owner, 29.11.2026, a replay: Maller lasers in the fit, 220mm
+        // Vulcan AutoCannon II and an X-Large Ancillary Shield Booster in the log). My weapons that hit or missed (a missile
+        // as its launcher, WeaponGroup) and my modules that did not start for no capacitor, not on a fitted line of the fit.
+        // Drones are not checked: a fit is often pasted without its drone bay
+        public List<string> NotInFit(string fitText)
+        {
+            var r = new List<string>();
+            if (string.IsNullOrWhiteSpace(fitText)) return r;
+            int n = Events.Count + Others.Count;
+            if (notFitFor == fitText && notFitN == n) return notFit;
+            var fitted = new HashSet<string>(PvpFit.Parse(fitText).Lines.Where(l => !l.Stack && !l.Offline && !string.IsNullOrEmpty(l.Name)).Select(l => l.Name), StringComparer.OrdinalIgnoreCase);
+            foreach (var w in Events.Where(e => e.Out && !IsWreck(e.Other) && !string.IsNullOrEmpty(e.Weapon) && !IsDrone(e.Weapon)).Select(e => e.Weapon).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string table, grp = WeaponGroup(w);
+                if (fitted.Contains(w) || fitted.Contains(grp)) continue;
+                PvpDb.Find(w, out table);
+                if (table != "weapons" && table != "charges") continue;   // not a weapon the database knows: no claim
+                if (!r.Contains(grp, StringComparer.OrdinalIgnoreCase)) r.Add(grp);
+            }
+            foreach (var m in Others.Where(e => e.Kind == "capempty" && !string.IsNullOrEmpty(e.Module)).Select(e => e.Module).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (!fitted.Contains(m) && !r.Contains(m, StringComparer.OrdinalIgnoreCase)) r.Add(m);
+            notFitFor = fitText; notFitN = n; notFit = r;
+            return r;
+        }
+        string notFitFor; int notFitN = -1; List<string> notFit = new List<string>();
 
         public static bool IsWreck(string other) { return (other ?? "").StartsWith("Wreck of:", StringComparison.OrdinalIgnoreCase); }
         // "U MAI DI[SRMN](Gnosis)": the ship is in the last brackets; an NPC has none
@@ -543,12 +627,12 @@ namespace TheNorns
         static double DroneRate(IEnumerable<DmgEvent> es, DateTime now) { bool a; double c; return RateOf(es, now, out a, out c); }
 
         // the fight is over (no line for RecapS) and something was shot: the recap card
-        public bool Idle(DateTime now) { return Last != DateTime.MinValue && (now - Last).TotalSeconds >= IdleS; }
-        public bool Over(DateTime now) { return Last != DateTime.MinValue && (now - Last).TotalSeconds >= RecapS && Events.Any(e => e.Amount > 0); }
+        public bool Idle(DateTime now) { return Last != DateTime.MinValue && ((now - Last).TotalSeconds >= IdleS || LeftAt != null && now >= LeftAt.Value); }
+        public bool Over(DateTime now) { return Last != DateTime.MinValue && ((now - Last).TotalSeconds >= RecapS || LeftAt != null && now >= LeftAt.Value) && Events.Any(e => e.Amount > 0); }
         // the recap's timeline: (time, text, detail), the first of each
-        public List<Tuple<DateTime, string, string>> Timeline()
+        public List<Tuple<DateTime, string, string, string>> Timeline()
         {
-            var r = new List<Tuple<DateTime, string, string>>();
+            var r = new List<Tuple<DateTime, string, string, string>>();
             var tin = Others.FirstOrDefault(e => (e.Kind == "scram" || e.Kind == "point") && e.Dir == 1);
             var tout = Others.FirstOrDefault(e => (e.Kind == "scram" || e.Kind == "point") && e.Dir == -1);
             var nin = Others.FirstOrDefault(e => (e.Kind == "neut" || e.Kind == "nos") && e.Dir == 1);
@@ -558,17 +642,25 @@ namespace TheNorns
             var land = Others.LastOrDefault(e => e.Kind == "lands" && (hout == null || e.T <= hout.T));
             // the client writes the landing a few times (each lock try): its first line
             if (land != null) land = Others.First(e => e.Kind == "lands" && e.Other == land.Other && e.T <= land.T && (land.T - e.T).TotalSeconds <= 10);
-            if (land != null) r.Add(Tuple.Create(land.T, L.T("Enemy lands"), Who(land.Other)));
-            if (land == null || land.T > First) r.Add(Tuple.Create(First, L.T("Fight start"), (string)null));
+            if (land != null) r.Add(Tuple.Create(land.T, L.T("Enemy lands"), Who(land.Other), (string)null));
+            if (land == null || land.T > First) r.Add(Tuple.Create(First, L.T("Fight start"), (string)null, (string)null));
             // the damage taken is left out (owner, 28.11.2026): a client can filter it from the log
-            if (hout != null) r.Add(Tuple.Create(hout.T, L.T("First hit by you"), Who(hout.Other) + (land != null ? " · " + L.F("{0} s after landing", (int)Math.Round((hout.T - land.T).TotalSeconds)) : "")));
-            if (tin != null) r.Add(Tuple.Create(tin.T, tin.Kind == "scram" ? L.T("Scrammed") : L.T("Pointed"), Who(tin.Other)));
-            if (tout != null) r.Add(Tuple.Create(tout.T, tout.Kind == "scram" ? L.T("You scrammed") : L.T("You pointed"), Who(tout.Other)));
-            if (nin != null) r.Add(Tuple.Create(nin.T, L.T("Neut on you"), Who(nin.Other)));
-            if (cap != null) r.Add(Tuple.Create(cap.T, L.T("Capacitor empty"), cap.Module));
+            if (hout != null) r.Add(Tuple.Create(hout.T, L.T("First hit by you"), Who(hout.Other) + (land != null ? " · " + L.F("{0} s after landing", (int)Math.Round((hout.T - land.T).TotalSeconds)) : ""), (string)null));
+            if (tin != null) r.Add(Tuple.Create(tin.T, tin.Kind == "scram" ? L.T("Scrammed") : L.T("Pointed"), Who(tin.Other), (string)null));
+            if (tout != null) r.Add(Tuple.Create(tout.T, tout.Kind == "scram" ? L.T("You scrammed") : L.T("You pointed"), Who(tout.Other), (string)null));
+            if (nin != null) r.Add(Tuple.Create(nin.T, L.T("Neut on you"), Who(nin.Other), (string)null));
+            if (cap != null) r.Add(Tuple.Create(cap.T, L.T("Capacitor empty"), cap.Module, (string)null));
+            // a battle (Whole): each fleet warp and gate jump, and my first hit on the next grid
+            foreach (var w in Others.Where(e => e.Kind == "warp" || e.Kind == "jump"))
+            {
+                r.Add(Tuple.Create(w.T, w.Kind == "warp" ? L.T("Fleet warp") : L.T("Gate jump"), w.Kind == "warp" ? w.Other : w.Module + " → " + w.Other, (string)null));
+                var next = Events.FirstOrDefault(e => e.Out && e.Amount > 0 && !IsWreck(e.Other) && e.T > w.T);
+                if (next != null && !Others.Any(o => (o.Kind == "warp" || o.Kind == "jump") && o.T > w.T && o.T < next.T))
+                    r.Add(Tuple.Create(next.T, L.T("First hit on the next grid"), Who(next.Other), (string)null));
+            }
             // kills: the killmail's time (CheckKills), never a guess from the log
-            foreach (var k in Kills) r.Add(Tuple.Create(k.T < First ? First : k.T, k == TargetKill ? L.T("Target destroyed") : L.T("Kill"), KillWho(k)));
-            if (Loss != null) r.Add(Tuple.Create(Loss.T < First ? First : Loss.T, L.T("Your ship destroyed"), PvpDb.NameOf(Loss.ShipType) ?? "#" + Loss.ShipType));
+            foreach (var k in Kills) r.Add(Tuple.Create(k.T < First ? First : k.T, k == TargetKill ? L.T("Target destroyed") : L.T("Kill"), KillWho(k), KillRight(k)));
+            if (Loss != null) r.Add(Tuple.Create(Loss.T < First ? First : Loss.T, L.T("Your ship destroyed"), PvpDb.NameOf(Loss.ShipType) ?? "#" + Loss.ShipType, (string)null));
             return r.OrderBy(x => x.Item1).ToList();
         }
         // the recap's table: per weapon (and drone type), my damage, shots, hit quality and biggest hit
@@ -659,26 +751,33 @@ namespace TheNorns
 
         // the recap's peak (owner, 28.11.2026): my best steady rate, all weapons, over a stretch of 2 cycles of the slowest
         // weapon (6 s at least), from one log second to another: the damage after the first second / the time between them.
-        // A fixed 5 s window counted 1 or 2 volleys of a 3 s launcher
+        // A fixed 5 s window counted 1 or 2 volleys of a 3 s launcher.
+        // Every stretch of 2 cycles or more counts, not only the shortest one at each end: a pause longer than the
+        // stretch made the shortest one a single volley, and the peak came out below the fight's average (replay of a
+        // real log, 29.11.2026: hits at +0, +3, +7, +19 s gave 38/s, the average 83/s). Never below the recap's average
         public double PeakDps()
         {
             var secs = Events.Where(e => e.Out && !IsWreck(e.Other)).GroupBy(e => e.T).Select(g => Tuple.Create(g.Key, g.Sum(e => e.Amount))).OrderBy(x => x.Item1).ToList();
             if (secs.Count < 2) return 0;
-            double w = Math.Max(6, 2 * SlowestCycle()), best = 0, sum = 0;
-            int i = 0;
+            double w = Math.Max(6, 2 * SlowestCycle()), best = 0;
             for (int j = 1; j < secs.Count; j++)
             {
-                sum += secs[j].Item2;
-                while (i + 1 < j && (secs[j].Item1 - secs[i + 1].Item1).TotalSeconds >= w) { i++; sum -= secs[i].Item2; }
-                double span = (secs[j].Item1 - secs[i].Item1).TotalSeconds;
-                if (span >= w) best = Math.Max(best, sum / span);
+                double sum = 0;
+                for (int i = j - 1; i >= 0; i--)
+                {
+                    sum += secs[i + 1].Item2;
+                    double span = (secs[j].Item1 - secs[i].Item1).TotalSeconds;
+                    if (span >= w) best = Math.Max(best, sum / span);
+                }
             }
             if (best == 0)   // a fight shorter than the stretch: its whole rate
             {
                 double span = (secs[secs.Count - 1].Item1 - secs[0].Item1).TotalSeconds;
                 if (span > 0) best = secs.Skip(1).Sum(x => x.Item2) / span;
             }
-            return best;
+            // the recap's average: all the damage / the fight's length (1 s at least)
+            double avg = Events.Where(e => e.Out && !IsWreck(e.Other)).Sum(e => e.Amount) / Math.Max(1, (Last - First).TotalSeconds);
+            return Math.Max(best, avg);
         }
         // neut / nos on me: per pilot and module, the GJ taken and the cycles
         public List<Tuple<string, double, int>> CapOnMe()
@@ -694,6 +793,35 @@ namespace TheNorns
             return Events.Where(e => e.Out == outgoing && e.Amount > 0 && !(outgoing && IsWreck(e.Other)))
                 .GroupBy(e => outgoing ? (string.IsNullOrEmpty(e.Weapon) ? "?" : WeaponGroup(e.Weapon)) : Who(e.Other)).Select(g => Tuple.Create(g.Key, g.Sum(e => e.Amount)))
                 .OrderByDescending(x => x.Item2).ToList();
+        }
+    }
+
+    // the slowest weapon's cycle: per weapon (a launcher's charges as the launcher, a drone type) the median of its last
+    // 10 gaps between log seconds, as PvpFight.RateOf; one weapon seen once has none yet
+    sealed class CycleClock
+    {
+        readonly Dictionary<string, List<DateTime>> secs = new Dictionary<string, List<DateTime>>(StringComparer.OrdinalIgnoreCase);
+        public void Clear() { secs.Clear(); }
+        public void Add(string key, DateTime t)
+        {
+            List<DateTime> l;
+            if (!secs.TryGetValue(key ?? "?", out l)) secs[key ?? "?"] = l = new List<DateTime>();
+            if (l.Count > 0 && l[l.Count - 1] >= t) return;
+            l.Add(t);
+            if (l.Count > 11) l.RemoveAt(0);
+        }
+        public double Slowest()
+        {
+            double m = 0;
+            foreach (var l in secs.Values)
+            {
+                if (l.Count < 2) continue;
+                var g = new List<double>();
+                for (int i = 1; i < l.Count; i++) g.Add((l[i] - l[i - 1]).TotalSeconds);
+                g.Sort();
+                m = Math.Max(m, g[g.Count / 2]);
+            }
+            return m;
         }
     }
 
@@ -740,15 +868,24 @@ namespace TheNorns
         {
             pvpFight.Clear(); pvpRecapClosed = DateTime.MinValue;
             var objs = lines.Select(l => GameLogParser.ParseLine(l, pilot)).ToList();
-            FeedPvp(objs.OfType<DmgEvent>().ToList(), objs.OfType<PvpEvent>().ToList());
+            FeedPvp(objs.OfType<DmgEvent>().ToList(), objs.Select(PvpFight.AsPvp).Where(x => x != null).ToList());
         }
 
         bool ActivatePvpHud(string id)
         {
             if (id.StartsWith("pvp:log:")) { pvpPilot = id.Substring(8); pvpFight.Clear(); return true; }
-            if (id == "pvp:recap:close") { pvpRecapClosed = pvpFight.Last; return true; }
-            if (id == "pvp:recap:copy") { CopyRecap(); return true; }
-            if (id == "pvp:recap:shot") { SaveRecapShot(); return true; }
+            if (id == "pvp:recap:close") { if (pvpView != null) pvpView = null; else pvpRecapClosed = pvpFight.Last; return true; }
+            if (id == "pvp:recap:prev") { StepPvpFight(-1); return true; }
+            if (id == "pvp:recap:next") { StepPvpFight(1); return true; }
+            if (id == "pvp:recap:cal") { OpenPvpCalendar(); return true; }
+            if (id == "pvp:history:last") { ShowLastPvpFight(); return true; }
+            if (id == "pvp:history:cal") { OpenPvpCalendar(); return true; }
+            if (id == "pvp:recap:copy" || id == "pvp:recap:shot")
+            {
+                var keepLive = pvpFight; if (pvpView != null) pvpFight = pvpView;
+                try { if (id == "pvp:recap:copy") CopyRecap(); else SaveRecapShot(); } finally { pvpFight = keepLive; }
+                return true;
+            }
             if (id.StartsWith("pvp:pods:")) { PvpPodSide = id.Substring(9); SaveApp("pvp_pods", PvpPodSide); return true; }
             if (id.StartsWith("pvp:layer:")) { PvpTankLayer = int.Parse(id.Substring(10), CultureInfo.InvariantCulture); SaveApp("pvp_tank_layer", PvpTankLayer); return true; }
             return false;
@@ -778,6 +915,13 @@ namespace TheNorns
         {
             if (!PvpDb.Loaded) { PvpDb.BeginLoad(); return PvpDim(g, c, c.Top, PvpDb.Failed ? L.T("The ship database is missing from this build.") : L.T("Loading the ship database…")); }
             EnsurePvp();
+            // a past fight's recap (PvpHistory.cs): until closed, or a live fight starts after it was opened
+            if (pvpView != null && pvpFight.Last > pvpViewAt && !pvpFight.Over(now)) pvpView = null;
+            if (pvpView != null)
+            {
+                var keepLive = pvpFight; pvpFight = pvpView;
+                try { return PaintPvpRecap(g, c, now); } finally { pvpFight = keepLive; }
+            }
             if (PvpLogPilot() == null) return PaintPvpPick(g, c);
             if (!Compact && PvpFightRecap && pvpFight.Over(now) && pvpRecapClosed != pvpFight.Last) return PaintPvpRecap(g, c, now);
             // the fight is over and 30 s passed (owner, 28.11.2026): the modules are drawn from an empty fight, as before
@@ -868,6 +1012,17 @@ namespace TheNorns
             double nom; var drained = f.CapDryByNeut(now, out nom);
             bool empty = dry != null || drained != null, over = drain > peak;
             if (!Compact) y = PvpTitle(g, c, y, L.T("My ship") + " · " + r.Ship);
+            // the log shows weapons or modules the fit does not have: the capacitor from the fit is not this ship's, so a
+            // warning in place of the bar (owner, 29.11.2026)
+            var notFit = f.NotInFit(PvpFitText);
+            if (notFit.Count > 0)
+            {
+                if (!Compact) PvpRight(g, c, y - U(12), L.T("Not this fit"), BodyTheme.Accent);
+                float yw = y;
+                y = PvpText(g, c, y, L.F("The log shows {0}: not in your fit. Paste the fit you fly in Settings, Modes, PvP.", string.Join(", ", notFit.Take(2)) + (notFit.Count > 2 ? " +" + (notFit.Count - 2) : "")), BodyTheme.Accent);
+                Tip("notfit", new RectangleF(c.Left, yw, c.Width, y - yw), L.T("The capacitor and the resists of your ship come from the fit in Settings. The log shows weapons or modules that this fit does not have, so these numbers are not for the ship you fly."));
+                return y;
+            }
             // the right of the title: the exact empty from the log (the level the client wrote, when it did), else "From fit"
             string right = dry != null ? L.F("Capacitor empty · {0} GJ", dry.Amount.ToString("0.#", CultureInfo.InvariantCulture)) : empty ? L.T("Capacitor empty") : L.T("From fit");
             if (!Compact) PvpRight(g, c, y - U(12), right, empty ? AlarmRed : Color.FromArgb(120, BodyTheme.Ink));
@@ -1363,7 +1518,17 @@ namespace TheNorns
         }
 
         // the fight is over: the recap card in place of the HUD until the next fight or Close (Modes -> PvP "Fight recap")
-        bool recapShooting;                 // the recap drawn for its picture: no keys
+        bool recapShooting;                 // the recap drawn for its picture: no keys, the whole timeline
+        // the recap's timeline scrolls when it has more rows than Tuning "Recap timeline rows" (owner, 29.11.2026)
+        float recapTlScroll, recapTlMax, recapTlRow; RectangleF recapTlView; DateTime recapTlFor;
+        bool ScrollRecap(Point p, int delta)
+        {
+            if (!Pvp || settingsOpen || recapTlMax <= 0 || !recapTlView.Contains(p)) return false;
+            recapTlScroll = Math.Max(0, Math.Min(recapTlMax, recapTlScroll - Math.Sign(delta) * recapTlRow));
+            return true;
+        }
+        // the PvP body's height for a HUD of h px (Body.cs DesiredHeight)
+        int PvpBodyH(float h) { return (int)Math.Round(h + U(Pad + StripH + Gap + 4 + 9 + 8 + 4 + BandH)); }
         string recapMsg; bool recapMsgBad; DateTime recapMsgAt;
         void RecapNote(string text, bool bad) { recapMsg = text; recapMsgBad = bad; recapMsgAt = DateTime.UtcNow; }
 
@@ -1372,7 +1537,7 @@ namespace TheNorns
         string RecapResists()
         {
             var f = pvpFight;
-            string ship = f.TargetShip;
+            string ship = f.FoeShip;
             if (ship == null) return null;
             int[] n; var est = f.TargetResist(PvpFitText, ship, out n);
             var parts = Enumerable.Range(0, 4).Where(k => !double.IsNaN(est[k])).Select(k => PvpTypeLabels[k] + " " + Math.Round(est[k]) + "%").ToList();
@@ -1393,12 +1558,19 @@ namespace TheNorns
         {
             var f = pvpFight;
             f.CheckKills(now);
-            string who = f.Target != null ? " · " + PvpFight.Who(f.Target) : "";
+            string foe = f.Foe ?? f.Target;
+            string who = foe != null ? " · " + PvpFight.Who(foe) : "";
             col = Color.FromArgb(150, BodyTheme.Ink);
             switch (f.KillState)
             {
                 case Esi.KillState.Found:
                     col = BodyTheme.Accent;
+                    if (f.Kills.Count > 1)
+                    {
+                        int fb = f.Kills.Count(k => k.FinalBlow);
+                        tip = L.T("The result: EVE killmails show this many ships destroyed in this fight, with you on each kill. The timeline lists each one at its killmail's time, with your damage on it and FB where you dealt the final blow.");
+                        return L.F("{0} ships destroyed", f.Kills.Count) + (fb > 0 ? " · " + L.F("final blows: {0}", fb) : "");
+                    }
                     if (f.TargetKill != null)
                     {
                         tip = L.T("The result: an EVE killmail shows the target's ship destroyed, with you on the kill.");
@@ -1433,7 +1605,7 @@ namespace TheNorns
             var f = pvpFight;
             var sb = new System.Text.StringBuilder();
             var len = f.Last - f.First;
-            sb.AppendLine(L.T("Fight recap") + " · " + MinSec(len) + " · " + f.First.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " EVE");
+            sb.AppendLine(L.T("Fight recap") + " · " + MinSec(len) + " · " + f.First.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " EVE" + (pvpView != null && pvpViewRef != null ? " · " + pvpViewRef.Pilot : ""));
             Color oc; string ot;
             sb.AppendLine(RecapOutcome(DemoNow ?? DateTime.UtcNow, out oc, out ot));
             if (RecapLoss() != null) sb.AppendLine(RecapLoss());
@@ -1446,7 +1618,7 @@ namespace TheNorns
             sb.AppendLine(L.T("Weapons") + ": " + pct(gun) + " (" + L.F("Shots: {0}", gun.Sum()) + ") · " + L.T("Drones") + ": " + pct(dr) + " (" + L.F("Shots: {0}", dr.Sum()) + ")");
             sb.AppendLine();
             foreach (var ev in f.Timeline())
-                sb.AppendLine("+" + MinSec(ev.Item1 - f.First) + "  " + (ev.Item3 == null ? ev.Item2 : ev.Item2 + " · " + ev.Item3));
+                sb.AppendLine("+" + MinSec(ev.Item1 - f.First) + "  " + (ev.Item3 == null ? ev.Item2 : ev.Item2 + " · " + ev.Item3) + (ev.Item4 != null ? " · " + ev.Item4 : ""));
             if (sums.Count > 0)
             {
                 sb.AppendLine();
@@ -1480,15 +1652,32 @@ namespace TheNorns
         }
         // the picture: the window as it is, without the keys, to Pictures\The Norns
         public static string RecapShotDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), AppInfo.Name); } }
+        // the recap's picture: no keys, the whole timeline, the body as tall as that needs
+        internal Bitmap RecapPicture()
+        {
+            string keepHot = hotSpot; var keepSize = Size; recapShooting = true; hotSpot = null;
+            try
+            {
+                Draw().Dispose();
+                int h = PvpBodyH(pvpContentH);
+                if (h != Height) Size = new Size(Width, h);
+                return Draw();
+            }
+            finally { recapShooting = false; hotSpot = keepHot; if (Size != keepSize) Size = keepSize; }
+        }
         void SaveRecapShot()
         {
             try
             {
                 Directory.CreateDirectory(RecapShotDir);
-                var file = Path.Combine(RecapShotDir, "Fight recap " + pvpFight.First.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + ".png");
-                string keepHot = hotSpot; recapShooting = true; hotSpot = null;
-                try { using (var bm = Draw()) bm.Save(file, System.Drawing.Imaging.ImageFormat.Png); }
-                finally { recapShooting = false; hotSpot = keepHot; }
+                // a new name for each picture (owner, 29.11.2026: a second save of the same fight replaced the first): the
+                // fight's start, then a random part; a name that is there already gets a new random part
+                string file;
+                do file = Path.Combine(RecapShotDir, "Fight recap " + pvpFight.First.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture) + " " + Guid.NewGuid().ToString("N").Substring(0, 6) + ".png");
+                while (File.Exists(file));
+                // the picture holds the whole timeline (owner, 29.11.2026): one frame to measure it, then the body at that
+                // height for the picture only, and back
+                using (var bm = RecapPicture()) bm.Save(file, System.Drawing.Imaging.ImageFormat.Png);
                 RecapNote(L.T("Saved to Pictures"), false);
             }
             catch (Exception) { RecapNote(L.T("Not saved"), true); }
@@ -1509,7 +1698,11 @@ namespace TheNorns
             string t = null;
             if (spot == "pvp:recap:copy") t = L.T("Copy the recap as text, to paste it in a chat or a note.");
             else if (spot == "pvp:recap:shot") t = L.T("Save a picture of the recap in Pictures\\The Norns.");
-            else if (spot == "pvp:recap:close") t = L.T("Close the recap. The next fight opens a new one.");
+            else if (spot == "pvp:recap:close") t = pvpView != null ? L.T("Close this past fight's recap: the HUD again.") : L.T("Close the recap. The next fight opens a new one.");
+            else if (spot == "pvp:recap:prev") t = L.T("The fight before this one in your logs.");
+            else if (spot == "pvp:recap:next") t = L.T("The next fight in your logs.");
+            else if (spot == "pvp:recap:cal" || spot == "pvp:history:cal") t = L.T("Pick a day on the calendar: its last fight's recap. A dot marks a day with a fight.");
+            else if (spot == "pvp:history:last") t = L.T("The recap of your last fight with other pilots, from your EVE logs. The arrows on the recap step through your fights.");
             else if (spot.StartsWith("tip:", StringComparison.Ordinal)) tipTexts.TryGetValue(spot, out t);
             return t == null ? null : WrapTip(t, 56);
         }
@@ -1544,9 +1737,12 @@ namespace TheNorns
                 Tuple.Create("You scrammed", "Your warp scrambler locked the target: no warp, and its MWD stops."),
                 Tuple.Create("Neut on you", "An enemy energy neutralizer or nosferatu first took capacitor from you."),
                 Tuple.Create("Capacitor empty", "Your capacitor ran dry: modules that need energy stop."),
-                Tuple.Create("Target destroyed", "An EVE killmail shows the ship you shot last destroyed, with you on the kill. The time is the killmail's."),
-                Tuple.Create("Kill", "An EVE killmail shows this ship destroyed in this fight, with you on the kill. The time is the killmail's."),
+                Tuple.Create("Target destroyed", "An EVE killmail shows the ship you shot last destroyed, with you on the kill. The time is the killmail's. At the right: your damage on it, and FB when you dealt the final blow."),
+                Tuple.Create("Kill", "An EVE killmail shows this ship destroyed in this fight, with you on the kill. The time is the killmail's. At the right: your damage on it, and FB when you dealt the final blow."),
                 Tuple.Create("Your ship destroyed", "Your EVE killmail shows your own ship destroyed. The time is the killmail's."),
+                Tuple.Create("Fleet warp", "Your fleet warped (Following ... in warp): the grid was left. At the right of the name: the one you followed."),
+                Tuple.Create("Gate jump", "You jumped through a gate: from this system to the next."),
+                Tuple.Create("First hit on the next grid", "Your first damage after the warp: the battle goes on on a new grid."),
             };
             foreach (var t in tips) if (shown == L.T(t.Item1)) return L.T(t.Item2);
             return null;
@@ -1566,13 +1762,18 @@ namespace TheNorns
             if (!recapShooting)
             {
                 float k = U(11), kx = c.Right - k;
-                foreach (var key in new[] { Tuple.Create("pvp:recap:close", MaterialIcon.Close), Tuple.Create("pvp:recap:shot", MaterialIcon.PhotoCamera), Tuple.Create("pvp:recap:copy", MaterialIcon.ContentCopy) })
+                var keys = new List<Tuple<string, string>> { Tuple.Create("pvp:recap:close", MaterialIcon.Close), Tuple.Create("pvp:recap:shot", MaterialIcon.PhotoCamera), Tuple.Create("pvp:recap:copy", MaterialIcon.ContentCopy) };
+                // a past fight (PvpHistory.cs): the calendar, the next and the fight before
+                if (pvpView != null) keys.AddRange(new[] { Tuple.Create("pvp:recap:cal", MaterialIcon.Calendar), Tuple.Create("pvp:recap:next", MaterialIcon.ArrowRight), Tuple.Create("pvp:recap:prev", MaterialIcon.ArrowLeft) });
+
+                foreach (var key in keys)
                 {
+                    bool dim = key.Item1 == "pvp:recap:prev" && PvpNeighbour(-1) == null || key.Item1 == "pvp:recap:next" && PvpNeighbour(1) == null;
                     var kr = new RectangleF(kx, c.Top - U(0.5f), k, k);
                     bool hot = hotSpot == key.Item1;
                     using (var p = Round(kr, 4)) using (var b = new SolidBrush(Color.FromArgb(hot ? 40 : 18, BodyTheme.Ink))) g.FillPath(b, p);
-                    using (var b = new SolidBrush(hot ? BodyTheme.IconHover : BodyTheme.Icon)) MaterialIcon.Draw(g, key.Item2, RectangleF.Inflate(kr, -U(2.2f), -U(2.2f)), b);
-                    spots.Add(Tuple.Create(key.Item1, kr));
+                    using (var b = new SolidBrush(dim ? Color.FromArgb(60, BodyTheme.Icon) : hot ? BodyTheme.IconHover : BodyTheme.Icon)) MaterialIcon.Draw(g, key.Item2, RectangleF.Inflate(kr, -U(2.2f), -U(2.2f)), b);
+                    if (!dim) spots.Add(Tuple.Create(key.Item1, kr));
                     kx -= k + U(3);
                 }
                 // what the last key did, for 3 s, left of the keys
@@ -1633,18 +1834,41 @@ namespace TheNorns
             Action sep = () => { using (var b = new SolidBrush(Color.FromArgb(26, BodyTheme.Ink))) g.FillRectangle(b, c.Left, y, c.Width, line); y += line + gap; };
             sep();
             // the timeline: the first of each event, from the fight's start
+            // more rows than Tuning "Recap timeline rows": a view of that many rows, the wheel scrolls it, a thin bar at
+            // the right; the picture (recapShooting) draws every row
             int evN = 0;
-            foreach (var ev in f.Timeline())
+            var evs = f.Timeline();
+            float tlRow = U(11);
+            int vis = Math.Max(1, Tune.PvpRecapRows.I);
+            bool tlScrolls = !recapShooting && evs.Count > vis;
+            if (recapTlFor != f.First) { recapTlFor = f.First; recapTlScroll = 0; }
+            recapTlRow = tlRow; recapTlMax = tlScrolls ? (evs.Count - vis) * tlRow : 0;
+            recapTlScroll = Math.Max(0, Math.Min(recapTlScroll, recapTlMax));
+            var tlView = new RectangleF(c.Left, y, c.Width, (tlScrolls ? vis : evs.Count) * tlRow);
+            recapTlView = tlScrolls ? tlView : RectangleF.Empty;
+            var tlState = g.Save();
+            if (tlScrolls) g.SetClip(tlView);
+            var tc = tlScrolls ? RectangleF.FromLTRB(c.Left, c.Top, c.Right - U(6), c.Bottom) : c;
+            float ty = y - (tlScrolls ? recapTlScroll : 0);
+            foreach (var ev in evs)
             {
                 bool bad = ev.Item2 == L.T("Your ship destroyed") || ev.Item2 == L.T("Capacitor empty") || ev.Item2 == L.T("Scrammed") || ev.Item2 == L.T("Pointed") || ev.Item2 == L.T("Neut on you");
-                float yEv = y;
-                y = PvpRow(g, c, y, "+" + MinSec(ev.Item1 - f.First), ev.Item3 == null ? ev.Item2 : ev.Item2 + " · " + ev.Item3,
-                    bad ? AlarmRed : ev.Item2 == L.T("Target destroyed") || ev.Item2 == L.T("Kill") ? BodyTheme.Accent : BodyTheme.Label, "", BodyTheme.Ink);
-                Tip("evt" + evN, new RectangleF(c.Left, yEv, U(27), y - yEv), L.T("The time from the fight's start (minutes:seconds)."));
-                var et = EventTip(ev.Item2);
-                if (et != null) Tip("ev" + evN, new RectangleF(c.Left + U(28), yEv, c.Width - U(28), y - yEv), et);
+                float yEv = ty;
+                ty = PvpRow(g, tc, ty, "+" + MinSec(ev.Item1 - f.First), ev.Item3 == null ? ev.Item2 : ev.Item2 + " · " + ev.Item3,
+                    bad ? AlarmRed : ev.Item2 == L.T("Target destroyed") || ev.Item2 == L.T("Kill") ? BodyTheme.Accent : BodyTheme.Label, ev.Item4 ?? "", BodyTheme.Ink);
+                // tips only on the rows in view
+                var rowR = RectangleF.Intersect(new RectangleF(c.Left, yEv, tc.Width, ty - yEv), tlView);
+                if (rowR.Height > tlRow / 2)
+                {
+                    Tip("evt" + evN, new RectangleF(c.Left, rowR.Top, U(27), rowR.Height), L.T("The time from the fight's start (minutes:seconds)."));
+                    var et = EventTip(ev.Item2);
+                    if (et != null) Tip("ev" + evN, new RectangleF(c.Left + U(28), rowR.Top, tc.Width - U(28), rowR.Height), et);
+                }
                 evN++;
             }
+            g.Restore(tlState);
+            if (tlScrolls) PaintScrollBar(g, tlView, c.Right, recapTlScroll, recapTlMax, U(1));
+            y = tlView.Bottom;
             y += gap; sep();
             // YOU: per weapon (drones after the weapons), 5 rows at most. APPLIED (a fit pasted): the log's damage / the
             // raw damage from the fit, skills at V (resists x application)
@@ -1717,6 +1941,7 @@ namespace TheNorns
                     lab = "";
                 }
             }
+            if (pvpView != null) return PvpDim(g, c, y + U(3), PvpViewNote() + ". " + L.T("Numbers are from your log only."));
             return PvpDim(g, c, y + U(3), L.T("The next fight closes this card. Numbers are from your log only."));
         }
 
@@ -1724,6 +1949,56 @@ namespace TheNorns
         // with two characters' logs; the real tail reads them; the log is picked by a click on its row (mouse down and up);
         // the owner's Sabre fight (res\pvp_demo2.log, names replaced) is written in parts at today's time, one line cut in
         // two; the body's height follows the HUD. The report: <dir>\pvplive.txt, PASS / FAIL per check; renders beside it.
+        // --pvp-replay <log> <dir> (owner, 29.11.2026: "show the results on a fresh log"): a real log through PvP mode, offline
+        // (no network, nothing saved): the fit from Settings, the character's skills from the EVE login file (read only).
+        // Per fight (a gap of Tuning "New fight after" between combat lines): the HUD in its middle and at its last line,
+        // the recap 25 s later (no killmails offline: the kill stays "Checking"), its full picture and its text
+        public static void ReplayPvp(string log, string dir)
+        {
+            SelfTesting = true; Esi.FileOnly = true;
+            Directory.CreateDirectory(dir);
+            List<string> lines;
+            using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var rd = new StreamReader(fs, System.Text.Encoding.UTF8)) { lines = new List<string>(); string ln; while ((ln = rd.ReadLine()) != null) lines.Add(ln); }
+            var lm = lines.Select(l => Regex.Match(l, @"Listener:\s*(.+)$")).FirstOrDefault(m => m.Success);
+            string pilot = lm != null ? lm.Groups[1].Value.Trim() : "Pilot";
+            Func<string, DateTime?> timeOf = l =>
+            {
+                DateTime t;
+                return l.StartsWith("[ ") && l.Length > 23 && DateTime.TryParseExact(l.Substring(2, 19), "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t) ? t : (DateTime?)null;
+            };
+            // the fights as the history finds them (PvpHistory.ScanFile): pilots' ships, the grid left, the quiet time
+            var fights = PvpHistory.ScanFile(log).Select(x => Tuple.Create(x.First, x.Last)).ToList();
+            var rep = new System.Text.StringBuilder();
+            rep.AppendLine("log " + Path.GetFileName(log) + " · " + pilot + " · fit: " + (PvpFitText.Length > 0 ? PvpFitText.Split('\n')[0].Trim() : "none") + " · skills: " + (Esi.SkillsFor(pilot) != null ? "from EVE login" : "all V"));
+            using (var f = new DpsForm(new[] { pilot }, () => null, true))
+            {
+                Pvp = true; Competition = false;
+                f.StartPvp();
+                TestCompact(f, false);
+                f.DemoPvpLogs = new List<string> { pilot }; f.pvpPilot = null;
+                Action<DateTime, string> shot = (at, name) =>
+                {
+                    f.DemoPvpLines(pilot, lines.Where(l => { var t = timeOf(l); return t != null && t.Value <= at; }));
+                    f.DemoNow = at;
+                    f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                    using (var b = f.Draw()) b.Save(Path.Combine(dir, name), System.Drawing.Imaging.ImageFormat.Png);
+                };
+                for (int i = 0; i < fights.Count; i++)
+                {
+                    var fr = fights[i];
+                    string n = "fight" + (i + 1) + "_" + fr.Item1.ToString("HHmmss", CultureInfo.InvariantCulture);
+                    rep.AppendLine(n + ": " + fr.Item1.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + " - " + fr.Item2.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+                    shot(fr.Item1.AddSeconds((fr.Item2 - fr.Item1).TotalSeconds / 2), n + "_1_middle.png");
+                    shot(fr.Item2, n + "_2_last_line.png");
+                    shot(fr.Item2.AddSeconds(PvpFight.RecapS + 5), n + "_3_recap.png");
+                    using (var pic = f.RecapPicture()) pic.Save(Path.Combine(dir, n + "_4_recap_picture.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    File.WriteAllText(Path.Combine(dir, n + "_recap.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                }
+            }
+            File.WriteAllText(Path.Combine(dir, "replay.txt"), rep.ToString());
+        }
+
         public static void SelfTestPvpLive(string dir)
         {
             SelfTesting = true;
