@@ -10,10 +10,10 @@ import { isEmptyRich, isLexical } from '@/lib/lexical'
 
 export type Release = { version: string; installerUrl: string; portableUrl: string; githubUrl: string }
 const FALLBACK: Release = {
-  version: '1.7.0',
-  installerUrl: 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-Setup-1.7.0.exe',
-  portableUrl: 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.7.0/TheNorns-1.7.0-portable.zip',
-  githubUrl: 'https://github.com/MadisonCatfish/the-norns/releases/tag/v1.7.0',
+  version: '1.8.1',
+  installerUrl: 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.8.1/TheNorns-Setup-1.8.1.exe',
+  portableUrl: 'https://github.com/MadisonCatfish/the-norns/releases/download/v1.8.1/TheNorns-1.8.1-portable.zip',
+  githubUrl: 'https://github.com/MadisonCatfish/the-norns/releases/tag/v1.8.1',
 }
 
 async function payload() {
@@ -119,6 +119,31 @@ export async function getFaq(fallback: [string, string][]): Promise<[string, unk
   } catch (e) {
     fail('faq', e)
     return fallback
+  }
+}
+
+export type ReleaseNote = { version: string; date: string | null; githubUrl: string; installerUrl: string; changelog: unknown; latest: boolean }
+/** /releases: every published release, newest version first. */
+export async function getReleases(): Promise<ReleaseNote[]> {
+  try {
+    const p = await payload()
+    const draft = await isDraft()
+    const docs = (await p.find({ collection: 'releases', where: live(draft), limit: 200, draft, overrideAccess: draft, depth: 0 })).docs as any[]
+    const v = (s: string) => s.replace(/^v/, '').split('.').map((x) => x.padStart(3, '0')).join('.')
+    return docs
+      .filter((d) => d.version)
+      .map((d) => ({
+        version: String(d.version).replace(/^v/, ''),
+        date: d.publishedAt || null,
+        githubUrl: d.githubReleaseUrl || '',
+        installerUrl: d.installerUrl || '',
+        changelog: d.changelog,
+        latest: !!d.isLatest,
+      }))
+      .sort((a, b) => v(b.version).localeCompare(v(a.version)))
+  } catch (e) {
+    fail('releases list', e)
+    return []
   }
 }
 

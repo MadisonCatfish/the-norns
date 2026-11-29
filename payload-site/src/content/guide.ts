@@ -3,12 +3,12 @@
 export const GUIDE = {
   seo: {
     title: 'The Norns · Guide: how it works',
-    description: 'How The Norns reads the EVE combat log and what it shows: telemetry, Standard and Competition modes, statistics, alarms, settings, Tuning and Carousel.',
+    description: 'How The Norns reads the EVE combat log and what it shows: telemetry, Standard and Competition modes, statistics, alarms, settings, Tuning, Carousel, and PvP mode with its HUD, fight recap and EVE login.',
   },
   label: 'GUIDE · HOW IT WORKS',
   title: 'From the first log line to the last anom of the session.',
-  lead: 'What The Norns reads, what it shows on the hull and where you change it. Written for EDENCOM and smartbomb packs krabbing null-sec havens: a smartbombing anchor, or a frigate runner, with a Thunder pack of Skybreakers, Stormbringers and Thunderchilds.',
-  meta: ['~6 MIN READ', 'APP {version}', 'WINDOWS 10 / 11', 'READS LOCAL LOGS ONLY'],
+  lead: 'What The Norns reads, what it shows on the hull and where you change it. Written for EDENCOM and smartbomb packs krabbing null-sec havens: a smartbombing anchor, or a frigate runner, with a Thunder pack of Skybreakers, Stormbringers and Thunderchilds. Chapter 09 is for the pilot in one ship: PvP mode.',
+  meta: ['~8 MIN READ', 'APP {version}', 'WINDOWS 10 / 11', 'READS LOCAL LOGS ONLY'],
   indexTitle: 'ON THIS PAGE',
   sections: [
     {
@@ -19,7 +19,7 @@ export const GUIDE = {
         { key: 'ACCESS', text: 'Read-only. No input to the game, no memory reading, no injection' },
         { key: 'LOG LAMP', text: 'Lit on the hull while a log is tailed' },
         { key: 'NO CLIENT', text: 'The power display shorts out red and the empty graph says so' },
-        { key: 'NETWORK', text: 'Updates only (GitHub). A switch in Settings → General turns the check off' },
+        { key: 'NETWORK', text: "Updates (GitHub); a switch in Settings → General turns the check off. In PvP mode, the optional EVE login reads your skills, implants and killmails from EVE's servers" },
       ],
       plus: ['Log reading', 'Read-only', 'No-client alarm'],
     },
@@ -36,15 +36,16 @@ export const GUIDE = {
       plus: ['Vorton projector', 'Smartbombs module', 'ISK grid', 'Damage profile'],
     },
     {
-      anchor: 'modes', figure: 'modes', label: '03 · MODES', tag: '', title: 'Standard or Competition.',
-      lead: 'Two ways a pack runs havens. Pick one in Settings → Modes; the hull changes with it.',
+      anchor: 'modes', figure: 'modes', label: '03 · MODES', tag: '', title: 'Standard, Competition or PvP.',
+      lead: 'Two ways a pack runs havens, and one for your own fight. Pick one in Settings → Modes; the hull changes with it.',
       facts: [
         { key: 'STANDARD', text: 'A smartbombing anchor (Nestor, Machariel, Praxis) tanks and clears the frigs; the Thunder pack chains arcs through the spawn' },
         { key: 'COMPETITION', text: 'Several packs share the system. A fast frigate runner pulls aggro and carries the lightning: Thunderchild arcs hit the runner and jump to the rats' },
         { key: 'LIGHTNING ROD', text: 'Replaces Smartbombs: damage put through the runner, its intake against its reps, a live ECG of every hit' },
         { key: 'SETUP', text: 'Runner resists, reps and the Vorton shot damage, in Settings → Modes' },
+        { key: 'PVP', text: 'One ship, one log: a compact HUD and a fight recap. See 09 · PvP' },
       ],
-      plus: ['Standard mode', 'Competition mode', 'Lightning rod ECG'],
+      plus: ['Standard mode', 'Competition mode', 'Lightning rod ECG', 'PvP mode'],
     },
     {
       anchor: 'statistics', figure: 'statistics', label: '04 · STATISTICS', tag: '', title: 'Every anom counted. Every ISK kept.',
@@ -83,11 +84,11 @@ export const GUIDE = {
       plus: ['Eye comfort', 'UI scale', 'Compact mode', 'Potato mode', '7 languages'],
     },
     {
-      anchor: 'tuning', figure: 'tuning', label: '07 · TUNING', tag: 'NEW IN 1.7.0', title: 'The numbers behind the logic.',
+      anchor: 'tuning', figure: 'tuning', label: '07 · TUNING', tag: 'SINCE 1.7.0', title: 'The numbers behind the logic.',
       lead: 'For pilots who want to tune how the app reads their fleet. A warning comes first.',
       facts: [
         { key: 'OPEN', text: 'The flask key in the Settings header' },
-        { key: 'PAGES', text: 'Log, Vorton projector, Smartbombs, Anomaly timer, ISK grid, Alerts, Lightning rod' },
+        { key: 'PAGES', text: 'Log, Vorton projector, Smartbombs, Anomaly timer, ISK grid, Alerts, Lightning rod; since 1.8.1 also PvP HUD, PvP damage and EVE login' },
         { key: 'A VALUE', text: 'Slider (Ctrl + wheel, or type it), its limits, its default, a reset key, one line on what it does' },
         { key: 'TUNED', text: 'Changed values are lit, the band says TUNED, the flask breathes' },
         { key: 'UNDO', text: 'Delete custom tuning puts every value back. The Inspector shows the log lines as The Norns reads them' },
@@ -105,6 +106,30 @@ export const GUIDE = {
       ],
       plus: ['Client preview', 'Switch hotkeys', 'Pilot name on display'],
     },
+    {
+      anchor: 'pvp', figure: 'pvp', label: '09 · PVP', tag: 'NEW IN 1.8.1', title: 'Your own fight, read from your own log.',
+      lead: 'For the pilot in one ship. PvP mode reads one combat log, yours, and turns the hull into a compact HUD. It reads the log only and sends nothing into the game.',
+      facts: [
+        { key: 'START', text: 'Settings → Modes → PvP. Then pick your character: one EVE window, one log' },
+        { key: 'YOUR FIT', text: 'In the game: Fitting → Export → Copy to clipboard. Paste it in Modes → PvP, from a client in any language. The app shows resists, HP, EHP and capacitor as the Fitting window does. When the ship in the log is not the ship of the fit, MY SHIP says “Not this fit”' },
+        { key: 'MY SHIP · CAP', text: "The enemy's neut pressure on your capacitor (GJ/s) against your fit's peak recharge, and a clear \"capacitor empty\" line" },
+        { key: 'DPS', text: "Your damage per second by each weapon's own cycle, the reps on you and Triglavian spool-up" },
+        { key: 'TARGET', text: 'The ship you shoot, its tank layer and its resists as one bar. SHOOT names the weakest type; a green ring shows when your damage hits it. With a fit, ≈ marks resists worked out from your own hits' },
+        { key: 'APPLICATION', text: 'The hit quality of each weapon over the last 20 s, from Wrecks to Misses, green to red. A weapon that stopped dims' },
+        { key: 'DRONES BAR', text: "Your drones and the enemy's: how many hit now and at peak, their hit quality and DPS. A drop means a drone was killed or went out of range" },
+        { key: 'EWAR PODS', text: 'A small window beside the hull (left, top or right): disruptors, scramblers, neuts and nosferatu on you, with the pilots' },
+        { key: 'HUD SWITCHES', text: 'Modes → PvP → HUD. My ship: capacitor; DPS, capacitor, reps, spool; Drones bar (off by default); Fight recap after the fight. A switch that is off removes its block from the HUD' },
+        { key: 'FIGHT RECAP', text: "A card after the fight: the outcome (from EVE killmails only), damage dealt, peak DPS, hit quality for weapons and drones apart, a timeline from the enemy's landing (fleet warps and gate jumps too; it scrolls with the wheel), a table per weapon with APPLIED, the target's resists and the neuts on you. Keys in the header go to the fight before or after. Every value has a tooltip" },
+        { key: 'FIGHT ENDS', text: 'At once at a gate jump or a fleet warp. Else after a quiet time: 30 s, or 3 cycles of your slowest weapon if that is longer. Tackle on the grid keeps a fight going; remote reps, structures, deployables and smartbomb hits on fleet mates do not make a fight. Both values are in Tuning' },
+        { key: 'BATTLE', text: 'Fights joined by fleet warps within 300 s are one battle with one recap (“· 2 grids”). A gate jump ends it. The live HUD still shows a recap per grid' },
+        { key: 'PAST FIGHTS', text: 'Settings → Modes → PvP: Show last fight recap, and the calendar key. In the calendar a dot marks a day with fights; a click shows its last fight. The bottom row gives the last 1.5 h, 1 h or 30 min, or Today. From / To (hh:mm, EVE time) gives any span up to 6 h. Only your local logs are read' },
+        { key: 'COPY · PICTURE', text: 'The copy key puts the recap on the clipboard as text. The camera key saves a picture to Pictures\\The Norns' },
+        { key: 'LOG IN WITH EVE', text: "Modes → PvP → Skills. The official EVE login page; read-only access to your skills, your active clone's implants and your killmails. The token stays on your PC, encrypted for your Windows user (DPAPI). Without a login: all skills at V, no implants" },
+        { key: 'KILLS', text: "The game log has no kill line, and the app does not guess one from a wreck shot or a last volley. With a login, the recap shows “Target destroyed · Pilot (Ship)” at the killmail's time. EVE gives killmails up to 5 min late, so the app reads them once a minute for 15 min after the fight. Without a login: “Kill unknown · log in with EVE”. Your own ship destroyed comes from your own killmail, in red with its time" },
+        { key: 'NOT ON THE HUD', text: "Webs, ECM, dampeners, tracking disruptors and target painters: the game log does not record them. The damage you take: a client can filter it out of its log. Other pilots' clients: one log, one character" },
+      ],
+      plus: ['PvP HUD', 'EWAR pods', 'Drones bar', 'Fight recap', 'Past fights', 'Log in with EVE'],
+    },
   ],
   glossaryLabel: 'GLOSSARY',
   glossaryTitle: 'Words the app, and your FC, use.',
@@ -119,6 +144,10 @@ export const GUIDE = {
     { term: 'Faction spawn ★', text: 'A rare commander battleship with a valuable drop.' },
     { term: 'Dread, titan spawn', text: 'A pirate capital landing in the site: time to decide, or to align out.' },
     { term: 'Re-warp', text: 'A warp with no damage since the last one: not a cleared site.' },
+    { term: 'Point, scram', text: 'A warp disruptor or a warp scrambler on you: it stops your warp.' },
+    { term: 'Neut', text: 'An energy neutralizer: it drains your capacitor. The HUD shows its pressure in GJ/s.' },
+    { term: 'EFT fit', text: 'A ship fit as text. In the game: Fitting → Export → Copy to clipboard.' },
+    { term: 'Applied', text: "Your damage in the log against your weapons' full damage before the target's resists, range and speed." },
   ],
   cta: {
     title: 'Ready for your next anom?',
@@ -129,4 +158,4 @@ export const GUIDE = {
   },
 }
 
-export const GUIDE_FIGURES = ['log', 'telemetry', 'modes', 'statistics', 'alarms', 'settings', 'tuning', 'carousel'] as const
+export const GUIDE_FIGURES = ['log', 'telemetry', 'modes', 'statistics', 'alarms', 'settings', 'tuning', 'carousel', 'pvp'] as const

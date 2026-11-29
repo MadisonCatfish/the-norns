@@ -6,7 +6,7 @@
 export const HOME = {
   seo: {
     title: 'The Norns · Passive DPS meter for EVE Online',
-    description: "Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Real-time Vorton bounce DPS, warp-to-warp anomaly timer, and instant dread/titan alarms. Passive: it reads the game's logs and sends no input.",
+    description: "Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Real-time Vorton bounce DPS, warp-to-warp anomaly timer, instant dread/titan alarms, and a PvP HUD with a fight recap from your own combat log. Passive: it reads the game's logs and sends no input.",
   },
   hero: {
     label: 'PASSIVE DPS METER & FLEET TELEMETRY HUD · EVE ONLINE',
@@ -15,11 +15,11 @@ export const HOME = {
     primaryLabel: 'Download {version}',
     secondaryLabel: 'Source on GitHub',
     secondaryUrl: 'https://github.com/MadisonCatfish/the-norns',
-    meta: 'Windows 10 / 11 · free · MIT · reads local logs only',
+    meta: 'Windows 10 / 11 · free · MIT · reads local logs, sends no input',
     showcase: [
       { kind: 'live', label: 'STANDARD', accent: false, caption: 'A smartbombing anchor with its gunboats: Vorton DPS, smartbomb cycles, the ISK grid.' },
       { kind: 'competition', label: 'COMPETITION', accent: false, caption: 'A frigate runner carries the lightning: the Smartbombs module becomes Lightning rod.' },
-      { kind: 'tuning', label: 'TUNING · NEW IN 1.7.0', accent: true, caption: 'The numbers behind the logic, open to you: a slider, its limits, its default and a reset key.' },
+      { kind: 'pvp', label: 'PVP · NEW IN 1.8.1', accent: true, caption: "Your own fight from your own log: capacitor, the target's weak resist, hit quality and the EWAR on you." },
     ],
   },
   telemetry: {
@@ -31,16 +31,22 @@ export const HOME = {
   },
   modes: {
     label: '02 · MODES',
-    title: 'One app for the way your pack flies',
-    body: 'Havens are run by different packs. Standard reads a smartbombing anchor with its gunboats. Competition reads a fast frigate runner that carries the lightning, and turns the Smartbombs module into Lightning rod.',
+    title: 'One app for the way you fly',
+    body: 'Havens are run by different packs. Standard reads a smartbombing anchor with its gunboats. Competition reads a fast frigate runner that carries the lightning, and turns the Smartbombs module into Lightning rod. PvP turns the hull into a compact HUD for your own fight.',
     linkLabel: 'Settings → Modes →',
     linkUrl: '/guide#modes',
     standardTitle: 'STANDARD',
     standardModule: 'SMARTBOMBS · CYCLE',
     competitionTitle: 'COMPETITION',
     competitionModule: 'LIGHTNING ROD · RUNNER',
+    pvpTitle: 'PVP · NEW IN 1.8.1',
+    pvpText: "One EVE window, one log: yours. Paste your fit and the HUD shows your capacitor against the enemy's neuts, the target's weakest resist, how well each weapon applies, the drones, and the disruptors, scramblers and neuts on you. When the fight ends, a recap card tells you what happened, and a calendar opens the recap of any past fight from your logs.",
+    pvpLimits: "Not in the game log, so not on the HUD: webs, ECM, dampeners, tracking disruptors, target painters, and the damage you take. No data from other pilots' clients.",
+    pvpModule: 'FIGHT RECAP · AFTER THE FIGHT',
+    pvpLinkLabel: 'PvP in the guide →',
+    pvpLinkUrl: '/guide#pvp',
     plusTitle: 'In this module',
-    plus: ['Standard mode', 'Smartbombs module', 'Competition mode', 'Lightning rod ECG'],
+    plus: ['Standard mode', 'Smartbombs module', 'Competition mode', 'Lightning rod ECG', 'PvP HUD', 'EWAR pods', 'Fight recap', 'Past fights', 'Log in with EVE'],
   },
   statistics: {
     label: '03 · STATISTICS',
@@ -71,7 +77,7 @@ export const HOME = {
     cards: [
       { title: 'Reads local logs only', text: 'The combat and game logs in your Documents folder. Read-only.' },
       { title: 'Sends no input', text: 'No keystrokes, no clicks, nothing goes into the game client.' },
-      { title: 'No injection, no memory reading', text: 'No DLL injection, no memory scraping. Nothing about you leaves the PC.' },
+      { title: 'No injection, no memory reading', text: "No DLL injection, no memory scraping. Nothing about you goes to us. The optional EVE login in PvP mode reads only your skills, implants and killmails, from EVE's own servers." },
     ],
   },
   more: {
@@ -79,7 +85,7 @@ export const HOME = {
     title: 'Made to sit next to the game.',
     titleAccent: 'Small, quiet, and yours to adjust.',
     tabs: [
-      { name: 'Tuning', label: 'NEW IN 1.7.0', accent: true, text: 'The numbers behind the logic, open to you. One page per module, every value with a slider, its limits, its default and a reset key. Changed values are lit and the band says TUNED.' },
+      { name: 'Tuning', label: 'SINCE 1.7.0', accent: true, text: 'The numbers behind the logic, open to you. One page per module, every value with a slider, its limits, its default and a reset key. Changed values are lit and the band says TUNED.' },
       { name: 'Power display', label: 'FOUR ANIMATIONS', accent: false, text: "Warp, Cube wave, ノルン and Working on the small display. Warp runs in step with the fleet's warp, read from the combat log." },
       { name: 'Carousel', label: 'OFF BY DEFAULT', accent: false, text: "A square per client beside the hull, the active one lit. Pick one and that client comes to the front; its pilot's name shows on the display." },
       { name: 'Compact & Potato', label: 'FOR BIG FLEETS', accent: false, text: 'Compact keeps the key numbers on a short hull. Potato mode drops frames, glow and animation: about 3.5 % CPU with 10+ clients.' },
@@ -90,12 +96,12 @@ export const HOME = {
   changelog: {
     title: 'Changelog',
     linkLabel: 'All releases →',
-    linkUrl: 'https://github.com/MadisonCatfish/the-norns/releases',
+    linkUrl: '/releases',
     items: [
+      { title: '1.8.1 · PvP mode', text: 'A compact PvP HUD from your own log, a fight recap for this fight and past ones, and your real skills and kills with Log in with EVE.', date: '29.11.2026' },
       { title: '1.7.0 · Tuning and Warp', text: "The logic's numbers open to the player; the power display warps with the fleet.", date: '24.11.2026' },
       { title: "1.6.1 · What's new scrolls", text: 'A scroll bar in About; the installer text fits larger Windows text.', date: '12.11.2026' },
       { title: '1.6.0 · Eye comfort, carousel focus', text: "Hull tone and Eye comfort; the pilot's name when you switch clients; alert sounds.", date: '12.11.2026' },
-      { title: '1.5.3 · Fixes', text: 'Smaller fixes after 1.5.2.', date: '06.11.2026' },
     ],
   },
   faq: {
@@ -162,7 +168,7 @@ export const FOOTER = {
   tagline: 'Dedicated telemetry companion for EVE Online EDENCOM & Smartbomb ratting fleets. Passive, read-only, zero injection.',
   columns: [
     { title: 'PRODUCT', links: [{ label: 'Telemetry', url: '/#telemetry', newTab: false }, { label: 'Modes', url: '/#modes', newTab: false }, { label: 'Statistics', url: '/#statistics', newTab: false }, { label: 'Alarms', url: '/#alarms', newTab: false }, { label: 'FAQ', url: '/#faq', newTab: false }, { label: 'Guide', url: '/guide', newTab: false }] },
-    { title: 'ENGINEERING', links: [{ label: 'Source & Build', url: '/source', newTab: false }, { label: 'Roadmap', url: '/roadmap', newTab: false }, { label: 'Changelog', url: 'https://github.com/MadisonCatfish/the-norns/blob/main/CHANGELOG.md', newTab: false }] },
+    { title: 'ENGINEERING', links: [{ label: 'Source & Build', url: '/source', newTab: false }, { label: 'Roadmap', url: '/roadmap', newTab: false }, { label: 'Releases', url: '/releases', newTab: false }] },
     { title: 'DISTRIBUTION', links: [{ label: 'Installer (.exe)', url: '{installer}', newTab: false }, { label: 'Portable (.zip)', url: '{portable}', newTab: false }, { label: 'GitHub', url: 'https://github.com/MadisonCatfish/the-norns', newTab: false }] },
     { title: 'LEGAL', links: [{ label: 'EULA', url: '/eula.txt', newTab: false }, { label: 'MIT License', url: '/source#license', newTab: false }] },
   ],

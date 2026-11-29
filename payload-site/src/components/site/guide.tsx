@@ -252,9 +252,33 @@ function FigCarousel() {
   )
 }
 
+/* ---------- G.9 PvP: 1:1 pictures of the app (build pvp41 self-test), in the order you meet them ---------- */
+const PVP_SHOTS: [string, string, number, number, string][] = [
+  ['pvp-pick', '1 · PICK YOUR LOG', 538, 297, 'PvP mode asks which character to read: one EVE window, one log'],
+  ['pvp-fit', '2 · PASTE YOUR FIT', 538, 617, 'Modes → PvP after a pasted fit: resists, HP, capacitor and EHP of a Wolf'],
+  ['pvp-skills', '3 · LOG IN WITH EVE', 538, 617, 'Modes → PvP → Skills: two characters, one logged in, the Log in with EVE key and the HUD switches'],
+  ['pvp-hud', '4 · THE HUD · EWAR PODS', 719, 422, 'The PvP HUD in a fight, a neut pod beside the hull'],
+  ['pvp-recap', '5 · FIGHT RECAP', 538, 493, 'The fight recap card: timeline, table per weapon, neuts on you'],
+  ['pvp-calendar', '6 · PAST FIGHTS', 691, 784, 'The Fights calendar: a dot on a day with fights, From / To in EVE time, and the 1.5 h, 1 h, 30 min and Today keys'],
+  ['pvp-battle', '7 · A BATTLE OF 2 GRIDS', 538, 425, 'The recap of a past battle: a fleet warp and the first hit on the next grid, 2 grids in one recap'],
+  ['pvp-range', '8 · A TIME YOU TYPE', 538, 506, 'The recap of a typed time span, 19:50 to 20:04 EVE time'],
+]
+function FigPvp() {
+  return (
+    <div className="gf gf-pvp">
+      {PVP_SHOTS.map(([f, cap, w, h, alt]) => (
+        <figure key={f} className={'gp gp-' + f}>
+          <img src={`/assets/pvp/${f}.webp`} width={w} height={h} alt={alt} loading="lazy" />
+          <span className="g-cap">{cap}</span>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
 const FIGS: Record<string, () => React.ReactElement> = {
   log: FigLog, telemetry: FigTelemetry, modes: FigModes, statistics: FigStatistics,
-  alarms: FigAlarms, settings: FigSettings, tuning: FigTuning, carousel: FigCarousel,
+  alarms: FigAlarms, settings: FigSettings, tuning: FigTuning, carousel: FigCarousel, pvp: FigPvp,
 }
 export function GuideFigure({ kind, n, caption }: { kind: string; n: number; caption: string }) {
   const F = FIGS[kind]

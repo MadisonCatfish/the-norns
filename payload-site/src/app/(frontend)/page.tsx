@@ -12,7 +12,8 @@ import { Rich } from '@/components/site/Rich'
 
 const FAQ_FALLBACK: [string, string][] = [
   ['Which Windows versions does it run on?', 'Windows 10 and 11. It needs .NET Framework 4.8, which Windows 10 and 11 already include.'],
-  ['Does it need a server or an account?', 'No. It runs locally, with no account and no server component. It goes online only to check for updates (a switch turns it off) and, when you click Update, to download the installer from GitHub.'],
+  ['Does it need a server or an account?', "No. It runs locally, with no account of ours and no server component. It goes online to check for updates (a switch turns it off), to download the installer from GitHub when you click Update and, only if you use Log in with EVE in PvP mode, to read your skills, implants and killmails from EVE's servers."],
+  ['What does Log in with EVE read?', "Only your skills, your active clone's implants and your killmails: three read-only scopes. You log in on the official EVE login page, so The Norns never sees your password. The token stays on your PC, encrypted for your Windows user. The game log has no kill line, so the fight recap takes your kills from your killmails only. Without a login, PvP mode counts all skills at V and no implants, and the recap shows \"Kill unknown\"."],
   ['What does the update check send?', 'It asks GitHub Releases for the latest version. It sends nothing about you or your game clients, beyond the normal request to GitHub.'],
   ['How do I turn the update check off?', 'Settings → General, or the "Check for updates at start" switch in the installer.'],
   ['Does it send keystrokes or clicks to the game?', 'No. The optional Carousel module (off by default) can bring a client window to the front and switch between clients with hotkeys. Nothing else sends input.'],
@@ -37,6 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const h = await getHome()
   return { title: h.seo.title, description: h.seo.description }
 }
+
+// PvP pictures: 1:1 renders of the app (build pvp41 self-test). /assets is cached immutable: a new picture = a new name.
+const PVP = { hud: '/assets/pvp/pvp-hud.webp', drones: '/assets/pvp/pvp-drones.webp', recap: '/assets/pvp/pvp-recap.webp' }
 
 const CLIP_LABEL: Record<string, string> = { live: 'The Norns in Standard mode', competition: 'The Norns in Competition mode' }
 
@@ -69,7 +73,9 @@ export default async function Home() {
               <figure key={i}>
                 {x.kind === 'tuning'
                   ? <div className="render render-sketch"><TuningSketch /></div>
-                  : <div className="render"><Clip name={x.kind} label={CLIP_LABEL[x.kind] || x.label} /></div>}
+                  : x.kind === 'pvp'
+                    ? <div className="render render-shot"><img src={PVP.drones} width={538} height={468} alt="The Norns PvP HUD in a fight: my ship, the target and its weakest resist, hit quality, the drones bar" loading="lazy" /></div>
+                    : <div className="render"><Clip name={x.kind} label={CLIP_LABEL[x.kind] || x.label} /></div>}
                 <figcaption><span className={'label' + (x.accent ? ' accent' : '')}>{x.label}</span><Rich value={x.caption} inline /></figcaption>
               </figure>
             ))}
@@ -128,6 +134,20 @@ export default async function Home() {
                     <path className="ecg-rep" d="M0 46 C60 44 100 47 160 45 S260 46 400 44" />
                   </svg>
                   <div className="ecg-keys"><span className="label"><i className="dot y" />INTAKE</span><span className="label"><i className="dot w" />REPAIR</span></div>
+                </div>
+              </div>
+              <div className="mode-card mode-pvp">
+                <div className="mode-top"><span className="label">FIG 2.3</span><span className="label strong">{h.modes.pvpTitle}</span></div>
+                <div className="pvp-shots">
+                  <div className="glass pvp-shot"><img src={PVP.hud} width={719} height={422} alt="The PvP HUD: my ship and capacitor, the target and its weakest resist, hit quality, and the EWAR pods window beside the hull" loading="lazy" /></div>
+                  <div className="module pvp-recap">
+                    <span className="label">{h.modes.pvpModule}</span>
+                    <img src={PVP.recap} width={538} height={493} alt="The fight recap card: damage dealt, peak DPS, hit quality, a timeline and a table per weapon" loading="lazy" />
+                  </div>
+                </div>
+                <div className="pvp-text">
+                  <Rich value={h.modes.pvpText} className="body" />
+                  <div><Rich value={h.modes.pvpLimits} className="pvp-limits" />{h.modes.pvpLinkLabel && <a className="more-link" href={h.modes.pvpLinkUrl}>{h.modes.pvpLinkLabel}</a>}</div>
                 </div>
               </div>
             </div>

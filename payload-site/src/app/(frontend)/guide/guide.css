@@ -187,6 +187,11 @@
 .g-cta > .wrap { position: relative; z-index: 6; padding: 136px 0; }
 .scene-view.warp-field { position: absolute; inset: 0; }
 
+/* G.9 PvP: six app pictures in a 3-column grid; the HUD with its pods is two columns wide */
+.gf-pvp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 18px; align-items: start; }
+.gp { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+.gp img { display: block; width: 100%; height: auto; filter: drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
+.gp-pvp-hud { grid-column: span 2; }
 @media (max-width: 1100px) {
   .g-body { grid-template-columns: 1fr; } .g-index { display: none; }
   .gf { flex-wrap: wrap; } .gf-modes, .ga-row, .g-gloss dl { grid-template-columns: 1fr; }
@@ -205,4 +210,5 @@
   .gs-track { margin: 18px 0 6px; } .gs-tick b { font-size: 8px; } .gs-rewarp b { font-size: 8px; }
   .gc-hull { width: 100%; } .gl-read { display: none; } .gl-hull, .gt-side, .gtn-flask { width: 100%; margin: 0; }
   .g-h2 { font-size: 30px; line-height: 38px; }
+  .gf-pvp { grid-template-columns: 1fr 1fr; }
 }

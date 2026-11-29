@@ -16,7 +16,7 @@ export const revalidate = 0
 // Features only, no task details (owner, 24.11.2026). A feature that shipped is Released even if small follow-ups
 // stayed open in the old roadmap.
 const RELEASED_FB: [string, string][] = [
-  ['Tuning', '1.7.0'], ['Warp on the power display', '1.7.0'], ['Eye comfort and hull tones', '1.6.0'], ['Alert sounds', '1.6.0'],
+  ['PvP mode', '1.8.1'], ['Log in with EVE: skills, implants, killmails', '1.8.1'], ['Tuning', '1.7.0'], ['Warp on the power display', '1.7.0'], ['Eye comfort and hull tones', '1.6.0'], ['Alert sounds', '1.6.0'],
   ['Seven languages', '1.6.0'], ['Minimize to the tray', '1.5.1'], ['Compact / full mode key', '1.5.1'], ['Power display animations', '1.5.1'],
   ['Read logs: spawns from old sessions', '1.5.1'], ['Client preview and switching (Carousel)', '1.5.0'], ['Settings typography and structure', '1.5.0'],
   ['Updates in one click', '1.5.0'], ['Statistics and the calendar', '1.5.0'], ['Formula card animation', '1.5.0'], ['Chinese (zh)', '1.5.0'],

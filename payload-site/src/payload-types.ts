@@ -572,7 +572,7 @@ export interface HomePage {
     meta?: string | null;
     showcase?:
       | {
-          kind: 'live' | 'competition' | 'tuning';
+          kind: 'live' | 'competition' | 'tuning' | 'pvp';
           label?: string | null;
           accent?: boolean | null;
           caption?: {
@@ -639,6 +639,40 @@ export interface HomePage {
     standardModule?: string | null;
     competitionTitle?: string | null;
     competitionModule?: string | null;
+    pvpTitle?: string | null;
+    pvpModule?: string | null;
+    pvpText?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    pvpLimits?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    pvpLinkLabel?: string | null;
+    pvpLinkUrl?: string | null;
     plusTitle?: string | null;
     plus?:
       | {
@@ -882,7 +916,8 @@ export interface GuidePage {
   sections?:
     | {
         anchor?: string | null;
-        figure?: ('log' | 'telemetry' | 'modes' | 'statistics' | 'alarms' | 'settings' | 'tuning' | 'carousel') | null;
+        figure?:
+          ('log' | 'telemetry' | 'modes' | 'statistics' | 'alarms' | 'settings' | 'tuning' | 'carousel' | 'pvp') | null;
         label?: string | null;
         tag?: string | null;
         title?: string | null;
@@ -1402,6 +1437,12 @@ export interface HomePageSelect<T extends boolean = true> {
         standardModule?: T;
         competitionTitle?: T;
         competitionModule?: T;
+        pvpTitle?: T;
+        pvpModule?: T;
+        pvpText?: T;
+        pvpLimits?: T;
+        pvpLinkLabel?: T;
+        pvpLinkUrl?: T;
         plusTitle?: T;
         plus?:
           | T

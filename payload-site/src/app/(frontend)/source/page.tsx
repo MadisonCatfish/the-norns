@@ -24,7 +24,7 @@ const CARDS = [
   ['Reads local logs only', 'It opens the plain-text combat logs that EVE writes, for reading only. It never writes to them.', 'new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)'],
   ['Stays out of the game client', 'No DLL injection, no memory reading. To tell an EVE window from others, it asks Windows only for the exe path.', 'OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) · no VM access'],
   ['Sends no input', 'No simulated keys or clicks. The Carousel module (off by default) brings a client window to the front when you pick it.', 'SendInput · keybd_event · mouse_event: not used'],
-  ['Network: updates only', 'No account, no analytics. At start it checks GitHub Releases for a newer version (a switch turns it off). One-click update downloads the installer from GitHub and checks its SHA-256.', 'github.com/MadisonCatfish/the-norns/releases'],
+  ['Network: updates and the EVE login', "No account of ours, no analytics. At start it checks GitHub Releases for a newer version (a switch turns it off). One-click update downloads the installer from GitHub and checks its SHA-256. Only in PvP mode, and only if you log in, it reads your skills, implants and killmails from EVE's servers.", 'github.com/MadisonCatfish/the-norns/releases · login.eveonline.com · esi.evetech.net'],
 ]
 const MODULES = [
   ['Log reading', 'DpsGraph.cs · LogScan.cs', 'Follows the combat logs: hits, bounties, fleet warps. Read logs adds old sessions.'],

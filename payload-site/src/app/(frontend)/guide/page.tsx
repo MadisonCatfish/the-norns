@@ -18,6 +18,7 @@ export const revalidate = 0
 /** "01 · LOG" → "Log" (the index name), "LOG" (the figure caption). */
 const shortName = (label: string) => {
   const s = label.replace(/^\s*\d+\s*·\s*/, '').trim()
+  if (s === 'PVP') return 'PvP'
   return s.charAt(0) + s.slice(1).toLowerCase()
 }
 
