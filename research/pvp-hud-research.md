@@ -732,5 +732,5 @@ python -I tools/pvpdb/check_pvpdb.py native/res/pvp_db.json <gamelogs_dir>
 ### 6.10 MY SHIP = capacitor (pvp22, 28.11.2026)
 - Owner: the 4 resist bars told nothing about the fight; replaced by one CAP bar: neut/nos pressure GJ/s vs peak recharge (2.5 x capacity / recharge time, from the fit, skills V).
 - A capacitor level model was checked on the owner's Tholos fight 14:09-14:12: at 14:10:32 the client had 48.8 GJ, the model 894 GJ (neuts only) or 403 GJ (booster always on). Own module use and the start level are not in the log: no level is shown. Exact empty only: capempty notify (the level), or a neut that took <= 25 % of the most it took this fight.
-- Received damage: stelsing's log has 0 incoming lines while U MAI DI hit stelsing 240 times: that client filters received damage messages.
+- Received damage: one character's log has 0 incoming lines while a hostile hit that character 240 times: that client filters received damage messages.
 

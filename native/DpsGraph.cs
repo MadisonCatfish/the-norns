@@ -401,7 +401,7 @@ namespace TheNorns
             try
             {
                 // the characters of the running clients: a client that wrote no log line for a long time (docked, idle) still
-                // has its log; it is taken however old (owner, 28.11.2026: stelsing's log, 58 min quiet, was not in the list)
+                // has its log; it is taken however old (owner, 28.11.2026: a character's log, 58 min quiet, was not in the list)
                 var running = new List<string>();
                 if (AutoDiscover)
                 {

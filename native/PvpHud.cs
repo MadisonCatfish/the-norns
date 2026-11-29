@@ -187,7 +187,7 @@ namespace TheNorns
         string notFitFor; int notFitN = -1; List<string> notFit = new List<string>();
 
         public static bool IsWreck(string other) { return (other ?? "").StartsWith("Wreck of:", StringComparison.OrdinalIgnoreCase); }
-        // "U MAI DI[SRMN](Gnosis)": the ship is in the last brackets; an NPC has none
+        // "Pilot-A[TICK](Gnosis)": the ship is in the last brackets; an NPC has none
         public static string ShipOf(string other)
         {
             var m = Regex.Match(other ?? "", @"\(([^()]+)\)\s*$");
@@ -1406,7 +1406,7 @@ namespace TheNorns
         {
             var f = pvpFight;
             var dim = Color.FromArgb(120, BodyTheme.Ink);
-            // DPS: what I deal only (owner, 28.11.2026; a client can filter out the received damage: stelsing's log had none)
+            // DPS: what I deal only (owner, 28.11.2026; a client can filter out the received damage: one owner's log had none)
             double dout = f.OutDps(now);
             y = PvpRow(g, c, y, L.T("DPS"), L.T("Your damage, by weapon cycles"), dout > 0 ? BodyTheme.Label : dim, Rnd(dout), dout > 0 ? BodyTheme.Ink : dim);
 
