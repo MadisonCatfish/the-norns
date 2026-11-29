@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.1 — 2026-11-29
+
+PvP mode, the final release: everything in 1.8.0-beta below, and:
+
+- Past fights from your EVE logs (local logs only, nothing is sent): Settings → Modes → PvP has a "Show last fight recap" key and a calendar. Days with fights have a dot; a click shows that day's last fight. The bottom row shows the recap of the last 1.5 h, 1 h or 30 min, or Today; From / To fields (hh:mm, EVE time) show the recap of any time up to 6 h.
+- Fight recap: the timeline scrolls with the mouse wheel and the saved picture holds all of it; keys go to the fight before or after and to the calendar. New timeline rows: fleet warp (with the pilot you followed), gate jump (from → to) and the first hit on the next grid.
+- MY SHIP says "Not this fit" when the fit pasted in Settings is not the ship in the log.
+- Fight boundaries, the same live and in past fights: a gate jump or a fleet warp ends a fight at once; else a fight ends after max(30 s, 3 × the slowest weapon cycle) with no line. Grid tackle keeps a fight going; remote reps do not start or keep one. Hits on structures and deployables, and smartbomb or Vorton hits on fleet mates, make no fight. Tuning: "New fight after" (30 s, was 60 s) and the new "Or weapon cycles" (3).
+- Battles: fights joined by fleet warps within 300 s (Tuning "Battle joins grids within") make one battle with one recap ("· 2 grids"); a gate jump ends it. The live HUD still shows one recap per grid.
+- The Compact / Full key is dark and does nothing (tooltip "No compact view on this screen", the tray item greyed) where Compact changes nothing: over Settings, the PvP log pick, a past fight's recap and while the ship database loads.
+
 ## 1.8.0-beta — 2026-11-29 (testing; the final release will be 1.8.1)
 
 - PvP mode: the third mode in Settings → Modes, beside Standard and Competition. The body becomes a compact PvP HUD built from your own combat log: one EVE window, one log, the character picked when the mode starts. It reads the log only and sends nothing into the game.

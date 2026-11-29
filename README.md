@@ -98,7 +98,16 @@ Whether you are just training skills for your Skybreakers / Stormbringers or fin
 - The values are kept in `tuning.json` in the app's data folder; the **Inspector** shows the log lines as The Norns reads them.
 - The window is the body's own: the same hull, glass and keys, and it follows the app's language, Potato mode, Eye comfort, colours and window size.
 
-### 10. Multi-Language Support
+### 10. PvP Mode
+- The third mode in Settings → Modes, beside Standard and Competition. The body becomes a compact PvP HUD built from your own combat log: one EVE window, one log, the character picked when the mode starts. It reads the log only and sends nothing into the game.
+- **Your ship from a pasted fit** (EFT text, any client language): resists, HP, EHP and capacitor as the Fitting window shows them, from one database of CCP's static data for every ship, weapon, charge, drone and module.
+- **The HUD:** CAP (the enemy neut pressure against your peak recharge, and a clear "capacitor empty"), DPS by each weapon's own cycle, reps and spool-up; TARGET with its weak damage type and SHOOT; APPLICATION, the hit quality of each weapon over the last 20 s; an optional drones bar; EWAR pods beside the body for disruptors, scramblers, neuts and nosferatu on you, with the pilots.
+- **Fight recap** after each fight: the outcome (from EVE killmails only), damage, peak DPS, hit quality, Applied %, a timeline with fleet warps and gate jumps, a table per weapon and the neuts on you. Fleet warps within 300 s join grids into one battle. Copy it as text or save a picture.
+- **Past fights** from your EVE logs: a calendar, the last 30 / 60 / 90 minutes, or any time you type.
+- **Log in with EVE** (optional, read only) for your real skills and implants and for kills from your killmails. Without a login: all skills at V, no implants, the kill unknown.
+- Webs, ECM, dampeners, tracking disruptors and target painters are not in the game log, so the HUD cannot show them.
+
+### 11. Multi-Language Support
 Available in 7 languages, auto-detected or selectable:
 - English
 - Ukrainian (Українська)
@@ -119,9 +128,9 @@ Available in 7 languages, auto-detected or selectable:
 
 ## Install
 
-Run `TheNorns-Setup-1.6.1.exe`. It installs for your Windows user profile, requires no administrator privileges, and can be cleanly uninstalled from Windows Settings → Apps. 
+Run `TheNorns-Setup-1.8.1.exe`. It installs for your Windows user profile, requires no administrator privileges, and can be cleanly uninstalled from Windows Settings → Apps. 
 
-Alternatively, extract `TheNorns-1.6.1-portable.zip` and run `TheNorns.exe` directly.
+Alternatively, extract `TheNorns-1.8.1-portable.zip` and run `TheNorns.exe` directly.
 
 Your settings and session statistics are stored in `%LOCALAPPDATA%\The Norns`.
 
@@ -136,7 +145,7 @@ powershell -ExecutionPolicy Bypass -File native\build.ps1 -Out <folder> -Setup  
 
 The release files are built the same way by GitHub Actions (`.github/workflows/build.yml`, Visual Studio 2022 on a Windows runner) on every pushed `v*` tag, and can be started by hand from the Actions tab.
 
-Self-tests: `TheNorns.exe --selftest-dps <folder>` and `TheNorns-Setup-1.6.1.exe --selftest <folder>`.
+Self-tests: `TheNorns.exe --selftest-dps <folder>` and `TheNorns-Setup-1.8.1.exe --selftest <folder>`.
 
 ## Credits
 
@@ -149,7 +158,9 @@ Self-tests: `TheNorns.exe --selftest-dps <folder>` and `TheNorns-Setup-1.6.1.exe
 
 The Norns collects no data about you, your characters or your game: no account, no telemetry, no analytics.
 
-The only network request is the update check: an HTTPS request for the latest release page (`github.com/MadisonCatfish/the-norns/releases/latest`; the GitHub Releases API only if that page gives no answer) at start and when you press "Check for updates" in About. It sends nothing but the request itself; GitHub sees your IP address and the app's user agent, as with any visit (see the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). Turn it off in Settings → General → "Check for updates at start". When a newer release is out, About shows "Update to <version>": only when you press it, the app downloads that release's installer from GitHub Releases, checks its SHA-256 against the release notes, starts it and closes itself.
+Update check: an HTTPS request for the latest release page (`github.com/MadisonCatfish/the-norns/releases/latest`; the GitHub Releases API only if that page gives no answer) at start and when you press "Check for updates" in About. It sends nothing but the request itself; GitHub sees your IP address and the app's user agent, as with any visit (see the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). Turn it off in Settings → General → "Check for updates at start". When a newer release is out, About shows "Update to <version>": only when you press it, the app downloads that release's installer from GitHub Releases, checks its SHA-256 against the release notes, starts it and closes itself.
+
+EVE login (PvP mode, optional): only after you log in with EVE in Settings → Modes → PvP, the app goes to EVE's own servers (`login.eveonline.com` and `esi.evetech.net`) to read that character's skills, implants and killmails. Read only; the login token stays on your PC, encrypted for your Windows user. Nothing about other pilots is sent anywhere.
 
 Settings and session statistics stay on your PC, in `%LOCALAPPDATA%\The Norns`.
 
