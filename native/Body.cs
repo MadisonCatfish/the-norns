@@ -566,7 +566,7 @@ namespace TheNorns
             hoverName = hn; hoverClose = hc; hoverMin = hm; hoverMode = hmo; hoverFx = hv || hs; hotSpot = spot;
             // the tip after a short rest on the key, not at once (owner, 27.10.2026)
             tip.Hide(this);
-            var warn = WarnTip(spot) ?? (Pvp && !settingsOpen ? PvpTip(spot) : null);   // Settings -> Carousel: the EVE client's action on a hotkey (EveO.cs); PvP: the recap's tips (PvpHud.cs)
+            var warn = WarnTip(spot) ?? TunedTip(spot) ?? (Pvp && !settingsOpen ? PvpTip(spot) : null);   // Settings -> Carousel: the EVE client's action on a hotkey (EveO.cs); PvP: the recap's tips (PvpHud.cs)
             // the settings' header keys: their page's name under the key (owner, 31.10.2026)
             string head = spot == "page:stats" ? L.T("Statistics") : spot == "page:about" ? L.T("About") : spot == "tuning" ? "Tuning" /* English only, as the tray's */ : spot == "stats:calendar" ? L.T("Calendar") : spot == "stats:readlogs" ? L.T("Read logs")
                 : spot == "stats:titans" ? L.T("Titans") : spot == "stats:dreads" ? L.T("Pirate dreadnoughts") : spot == "stats:stars" ? L.T("Faction NPCs and commanders") : null;
@@ -1492,7 +1492,7 @@ namespace TheNorns
             if (faction != damageFaction) { damageFaction = faction; damageSince = t; }
             if (string.IsNullOrEmpty(faction))
             {
-                using (var b = new SolidBrush(Color.FromArgb(70, BodyTheme.Ink))) Centered(g, "NO NPC", NornsFonts.Body(U(5.5f)), b, r);
+                using (var b = new SolidBrush(Color.FromArgb(70, BodyTheme.Ink))) Centered(g, L.T("NO NPC"), NornsFonts.Body(U(5.5f)), b, r);
                 return;
             }
             double a = DemoDamageSettled && DemoNow != null ? 1 : Math.Min(1, (t - damageSince) / 0.9);
@@ -1518,7 +1518,7 @@ namespace TheNorns
             }
             if (dealt == null || dealt.Length == 0)
             {
-                using (var b = new SolidBrush(Color.FromArgb((int)(a * 150), BodyTheme.Ink))) Centered(g, dealt == null ? "?" : "VARIES", NornsFonts.Body(U(5.5f)), b, row);
+                using (var b = new SolidBrush(Color.FromArgb((int)(a * 150), BodyTheme.Ink))) Centered(g, dealt == null ? "?" : L.T("VARIES"), NornsFonts.Body(U(5.5f)), b, row);
                 return;
             }
             // icon + share for each type, the cells spread across the glass
@@ -2387,7 +2387,7 @@ namespace TheNorns
                 {
                     var keepFit = PvpFitText; bool keepPvp = Pvp, keepComp = Competition; Pvp = true; Competition = false;
                     var wolf = "[Wolf, **Wolf]\nShadow Serpentis Kinetic Coating\nSmall Ancillary Armor Repairer\nDark Blood Explosive Coating\nGyrostabilizer II\nAssault Damage Control II\n\nWarp Scrambler II\n5MN Y-T8 Compact Microwarpdrive\n\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\nSmall Ghoul Compact Energy Nosferatu\n\nSmall Projectile Collision Accelerator I\nSmall Projectile Burst Aerator I\n\nHail S x3000\nBarrage S x2136\nRepublic Fleet EMP S x2500\nRepublic Fleet Phased Plasma S x2500\nNanite Repair Paste x100\nRepublic Fleet Large Cap Battery x1";
-                    f.DemoPvp(""); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_empty.png");
+                    f.DemoPvp(""); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_empty.png"); f.pageScroll["modes"] = 160; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_empty_scrolled.png"); f.pageScroll["modes"] = 0;   // the hint stays in the page (1.8.2)
                     f.DemoPvp(wolf); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_read.png");
                     f.pageScroll["modes"] = 1000; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_read_scrolled.png"); f.pageScroll["modes"] = 0;
                     // SKILLS (Esi.cs): two characters logged in (one read 12 min ago, one whose token EVE refused), then the
@@ -2443,7 +2443,7 @@ namespace TheNorns
                         Func<DateTime, Esi.KillState> kstate = n => { f.pvpFight.CheckKills(n); return f.pvpFight.KillState; };
                         f.DemoPvpLines("Pilot-G", until("07:59:59")); at("07:46:20");
                         kchk.AppendLine("wreck shots, no login: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill == null ? " PASS" : " FAIL"));
-                        pvpSave("dps_pvp_kill_unknown.png");
+                        f.DemoAtRecap(); pvpSave("dps_pvp_kill_unknown.png");
                         var kp = new Esi.Pilot { Id = 7, Name = "Pilot-G", Kills = true, KillsRead = new DateTime(2026, 11, 28, 7, 45, 0, DateTimeKind.Utc) };
                         Esi.Demo(kp);
                         kchk.AppendLine("logged in, no read since the fight: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.Checking ? " PASS" : " FAIL"));
@@ -2587,7 +2587,7 @@ namespace TheNorns
                     f.DemoDock = null; DockSide = "right";
                     f.DemoPvpLines("Pilot-D", upTo(dictor, "19:48:35")); atDay(11, 27, "19:48:35"); podSave("dps_pvp_sabre_capdry.png");
                     // the recap: 25 s after the last line
-                    f.DemoPvpLines("Pilot-D", dictor); atDay(11, 27, "19:51:40"); pvpSave("dps_pvp_recap_sabre.png");
+                    f.DemoPvpLines("Pilot-D", dictor); atDay(11, 27, "19:51:40"); f.DemoAtRecap(); pvpSave("dps_pvp_recap_sabre.png");
                     f.hotSpot = "pvp:recap:close"; pvpSave("dps_pvp_recap_hover.png"); f.hotSpot = null;
                     // a past fight from the logs (PvpHistory.cs; owner, 29.11.2026): a temp Gamelogs folder with this log
                     {
@@ -2664,6 +2664,71 @@ namespace TheNorns
                                 L.Code = keepCode;
                             }
                         }
+                        // code review 1.8.1 (hotfix 1.8.2): B2 area hits, C21 "Ship [TICK]" lines, D2 numbers, D3 escaped names
+                        {
+                            Func<string, string, string> ln = (tm, rest) => "[ 2026.11.27 " + tm + " ] " + rest;
+                            Func<string, List<string>, List<FightRef>> scan = (name, lines) =>
+                            {
+                                var fp = Path.Combine(hdir, name);
+                                File.WriteAllText(fp, "  Listener: Pilot-D\n" + string.Join("\n", lines) + "\n");
+                                var fr = PvpHistory.ScanFile(fp); File.Delete(fp); return fr;
+                            };
+                            var vl = new List<string>();
+                            for (int k = 0; k < 10; k++) vl.Add(ln("21:00:" + (k * 3).ToString("00"), "(combat) 2874 to Pilot-A[TICK](Nestor) - Large Vorton Projector II - Hits"));
+                            vl.Add(ln("21:00:31", "(combat) 300 from Pilot-A[TICK](Nestor) - Heavy Pulse Laser II - Hits"));
+                            var v1 = scan("b2a.txt", vl);
+                            hchk.AppendLine("B2 Vorton fight, the foe hits me: " + (v1.Count == 1 && v1[0].Hits == 11 && v1[0].First.ToString("HH:mm:ss") == "21:00:00" ? "PASS" : "FAIL (" + string.Join(",", v1.Select(x => x.First.ToString("HH:mm:ss") + "/" + x.Hits)) + ")"));
+                            var ml = new List<string>();
+                            for (int k = 0; k < 10; k++) ml.Add(ln("21:10:" + (k * 3).ToString("00"), "(combat) 2874 to Pilot-M[TICK](Nestor) - Large Vorton Projector II - Hits"));
+                            var v2 = scan("b2b.txt", ml);
+                            hchk.AppendLine("B2 Vorton on a fleet mate, nothing hostile: " + (v2.Count == 0 ? "PASS" : "FAIL (" + v2.Count + ")"));
+                            var nl = new List<string>();
+                            for (int k = 0; k < 6; k++) nl.Add(ln("21:20:" + (k * 3).ToString("00"), "(combat) 2874 to Pilot-N[TICK](Nestor) - Large Vorton Projector II - Hits"));
+                            nl.Insert(2, ln("21:20:04", "(combat) <color=0xffe57f7f><b>28 GJ</b> energy neutralized Gnosis [ALLY] - Small Gremlin Compact Energy Neutralizer"));
+                            var v3 = scan("b2c.txt", nl);
+                            hchk.AppendLine("B2 Vorton with a neut on me (Ship [TICK]): " + (v3.Count == 1 && v3[0].Hits == 6 ? "PASS" : "FAIL (" + v3.Count + ")"));
+                            var cl = new List<string>
+                            {
+                                ln("21:30:00", "(combat) 500 to Pilot-X[TICK](Typhoon) - 125mm Gatling AutoCannon II - Hits"),
+                                ln("21:30:02", "(combat) 500 to Pilot-X[TICK](Typhoon) - 125mm Gatling AutoCannon II - Hits"),
+                                ln("21:30:25", "(combat) <color=0xffe57f7f><b>28 GJ</b> energy neutralized Gnosis [ALLY] - Small Gremlin Compact Energy Neutralizer"),
+                                ln("21:30:50", "(combat) 500 to Pilot-X[TICK](Typhoon) - 125mm Gatling AutoCannon II - Hits"),
+                            };
+                            var c21 = scan("c21.txt", cl);
+                            hchk.AppendLine("C21 a Ship [TICK] neut keeps the fight: " + (c21.Count == 1 ? "PASS" : "FAIL (" + c21.Count + " fights)"));
+                            hchk.AppendLine("C21 label: " + (PvpFight.ShipOf("Gnosis [ALLY]") == "Gnosis" && PvpFight.Who("Gnosis [ALLY]") == "Gnosis" && PvpFight.ShipOf("Guristas Pithatis Assassin") == null ? "PASS" : "FAIL"));
+                            var nums = new[] { Tuple.Create("1,500", 1500.0), Tuple.Create("5,700,000", 5700000.0), Tuple.Create("40,0", 40.0), Tuple.Create("86.0", 86.0), Tuple.Create("1 578,5", 1578.5), Tuple.Create("1,578.5", 1578.5), Tuple.Create("1.578,5", 1578.5), Tuple.Create("0,125", 0.125) };
+                            var badN = nums.Where(x => Math.Abs(GameLogParser.LocalNumber(x.Item1) - x.Item2) > 1e-9).Select(x => x.Item1 + "=" + GameLogParser.LocalNumber(x.Item1)).ToList();
+                            hchk.AppendLine("D2 numbers: " + (badN.Count == 0 ? "PASS" : "FAIL " + string.Join(" ", badN)));
+                            var d3 = GameLogParser.Parse(ln("21:40:00", "(combat) 500 to Pilot-E &lt;TICK&gt;(Rifter) - 125mm Gatling AutoCannon II - Hits"), "Pilot-D");
+                            var d3m = GameLogParser.Parse(ln("21:40:01", "(combat) Your group of 125mm Gatling AutoCannon II misses Pilot-E &lt;TICK&gt;(Rifter) completely - 125mm Gatling AutoCannon II"), "Pilot-D");
+                            // B1 / C10: a new log of the same character is followed; a followed log that is gone is let go
+                            {
+                                var keepDir = GameLogTail.Chosen;
+                                var tdir = Path.Combine(hdir, "tail"); Directory.CreateDirectory(tdir);
+                                GameLogTail.Chosen = tdir;
+                                Func<int, string> hits = nh => string.Join("\n", Enumerable.Range(0, nh).Select(k => "[ " + DateTime.UtcNow.ToString("yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture) + " ] (combat) 100 to Guristas Pithatis Assassin - 125mm Gatling AutoCannon II - Hits")) + "\n";
+                                string head = "------------------------------------------------------------\n  Gamelog\n  Listener: Pilot-B1\n  Session Started: 2026.11.29 20:00:00\n------------------------------------------------------------\n";
+                                var fa = Path.Combine(tdir, "20261129_200000_1.txt"); File.WriteAllText(fa, head + hits(1));
+                                File.SetLastWriteTimeUtc(fa, DateTime.UtcNow.AddMinutes(-1));
+                                var lt = new GameLogTail(new[] { "Pilot-B1" });
+                                var ns = typeof(GameLogTail).GetField("nextScan", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                                int n1 = lt.Poll().Count;
+                                var fb = Path.Combine(tdir, "20261129_201000_1.txt"); File.WriteAllText(fb, head + hits(5));
+                                ns.SetValue(lt, DateTime.MinValue);
+                                int n2 = lt.Poll().Count;
+                                bool onB = lt.FollowedFiles.Any(x => x.Item2 == fb);
+                                hchk.AppendLine("B1 a new log of the same character: " + (n1 == 1 && n2 == 5 && onB ? "PASS" : "FAIL (" + n1 + ", " + n2 + ", " + onB + ")"));
+                                File.Delete(fb);
+                                lt.Poll();
+                                bool gone = !lt.FollowedFiles.Any(x => x.Item2 == fb);
+                                ns.SetValue(lt, DateTime.MinValue); lt.Poll();
+                                bool backOnA = lt.FollowedFiles.Any(x => x.Item2 == fa);
+                                hchk.AppendLine("C10 a deleted log is let go, the pilot found again: " + (gone && backOnA ? "PASS" : "FAIL (" + gone + ", " + backOnA + ")"));
+                                GameLogTail.Chosen = keepDir;
+                            }
+                            hchk.AppendLine("D3 escaped names: " + (d3 != null && d3.Other == "Pilot-E <TICK>(Rifter)" && d3m != null && d3m.Other == "Pilot-E <TICK>(Rifter)" ? "PASS" : "FAIL " + (d3 == null ? "null" : d3.Other) + " / " + (d3m == null ? "null" : d3m.Other)));
+                        }
                         f.pvpView = null;
                         hchk.AppendLine("closed: " + (f.pvpView == null ? "PASS" : "FAIL"));
                         File.WriteAllText(Path.Combine(dir, "dps_pvp_history.txt"), hchk.ToString());
@@ -2680,7 +2745,7 @@ namespace TheNorns
                     f.DemoPvpLines("Pilot-X", upTo(gang, "00:55:05")); atDay(11, 19, "00:55:05"); pvpSave("dps_pvp_drones_empty.png");
                     f.DemoPvpLines("Pilot-X", upTo(gang, "00:57:30")); atDay(11, 19, "00:57:30"); podSave("dps_pvp_drones_late.png");
                     PvpDronesBar = false; f.DemoPvpLines("Pilot-X", upTo(gang, "00:56:30")); atDay(11, 19, "00:56:30"); pvpSave("dps_pvp_drones_off.png");
-                    f.DemoPvpLines("Pilot-X", gang); atDay(11, 19, "00:58:30"); pvpSave("dps_pvp_recap_gang.png");
+                    f.DemoPvpLines("Pilot-X", gang); atDay(11, 19, "00:58:30"); f.DemoAtRecap(); pvpSave("dps_pvp_recap_gang.png");
                     // the Wolf: its capacitor dry (a module did not start), full and mini
                     var wolfLog = readLog("TheNorns.pvp_demo4.log");
                     var wolfFit = "[Wolf, **Wolf]\nShadow Serpentis Kinetic Coating\nSmall Ancillary Armor Repairer\nDark Blood Explosive Coating\nGyrostabilizer II\nAssault Damage Control II\n\nWarp Scrambler II\n5MN Y-T8 Compact Microwarpdrive\n\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\nSmall Ghoul Compact Energy Nosferatu\n\nSmall Projectile Collision Accelerator I\nSmall Projectile Burst Aerator I\n\nHail S x3000\nBarrage S x2136\nRepublic Fleet EMP S x2500\nRepublic Fleet Phased Plasma S x2500\nNanite Repair Paste x100\nRepublic Fleet Large Cap Battery x1";
@@ -2689,7 +2754,7 @@ namespace TheNorns
                     TestCompact(f, true); pvpSave("dps_pvp_wolf_capempty_mini.png"); TestCompact(f, false);
                     // the recap of the owner's Nightmare fight (res\pvp_demo5.log, names replaced): the enemy lands, no kill, a heavy neut
                     f.DemoPvpLogs = new List<string> { "Pilot-S" }; f.pvpPilot = null;
-                    f.DemoPvpLines("Pilot-S", readLog("TheNorns.pvp_demo5.log")); atDay(11, 28, "18:25:40"); pvpSave("dps_pvp_recap_nightmare.png");
+                    f.DemoPvpLines("Pilot-S", readLog("TheNorns.pvp_demo5.log")); atDay(11, 28, "18:25:40"); f.DemoAtRecap(); pvpSave("dps_pvp_recap_nightmare.png");
                     // the recap's keys: copy (hover, the note after a click), the saved picture (no keys), the copied text
                     f.hotSpot = "pvp:recap:copy"; f.RecapNote(L.T("Copied"), false); pvpSave("dps_pvp_recap_copied.png"); f.hotSpot = null; f.recapMsg = null;
                     f.recapShooting = true; pvpSave("dps_pvp_recap_picture.png"); f.recapShooting = false;
@@ -2804,7 +2869,7 @@ namespace TheNorns
                         File.WriteAllText(Path.Combine(dir, "dps_pvp_raw.txt"), raw.ToString());
                     }
                     atDay(11, 28, "19:14:30"); podSave("dps_pvp_phoenix.png");
-                    atDay(11, 28, "19:26:20"); pvpSave("dps_pvp_phoenix_recap.png");
+                    atDay(11, 28, "19:26:20"); f.DemoAtRecap(); pvpSave("dps_pvp_phoenix_recap.png");
                     // the recap's tips (owner, 29.11.2026): each tip area outlined and numbered, the texts beside it
                     using (var bm = f.Draw())
                     using (var gg = Graphics.FromImage(bm))
@@ -2863,13 +2928,50 @@ namespace TheNorns
                 f.DemoSessions = new List<SessionInfo>
                 {
                     new SessionInfo { Start = now.AddDays(-1).AddHours(-3), End = now.AddDays(-1), Sites = 14, Isk = 1840000000, Spawns = 5 },
-                    new SessionInfo { Start = now.AddDays(-2).AddHours(-2), End = now.AddDays(-2).AddMinutes(-20), Sites = 9, Isk = 1120000000, Spawns = 4 },
+                    new SessionInfo { Start = now.AddDays(-2).AddHours(-2), End = now.AddDays(-2).AddMinutes(-20), Sites = 9, Isk = 1120000000, Spawns = 4, TunedKeys = new List<string> { "sb.cycle_gap_s", "pvp.gap_s" } },   // saved while tuned (1.8.2, B4)
                     new SessionInfo { Start = now.AddDays(-4).AddHours(-1), End = now.AddDays(-4), Sites = 5, Isk = 610000000, Titans = 1 },
                 };
                 // a long history: the list scrolls; titans and dreadnoughts in their columns
                 for (int k = 5; k < 40; k += 2)
                     f.DemoSessions.Add(new SessionInfo { Start = now.Date.AddDays(-k).AddHours(19), End = now.Date.AddDays(-k).AddHours(20.5), Sites = 3 + k % 7, Isk = 90000000L * (3 + k % 7), Spawns = k % 5 == 0 ? 1 : 0, Titans = k % 11 == 0 ? 1 : 0, Dreads = k % 9 == 0 ? 1 : 0 });
-                f.DemoSettings(true, null, false, "stats"); save(f, "dps_settings_stats.png");
+                f.sessions = null; f.DemoSettings(true, null, false, "stats"); save(f, "dps_settings_stats.png");
+                {
+                    // B4 (1.8.2): the TUNED mark after the date, its tip names the keys; in German too (a longer date column)
+                    var tsb = new System.Text.StringBuilder();
+                    var tspot = f.spots.FirstOrDefault(x => x.Item1.StartsWith("stats:tuned:"));
+                    tsb.AppendLine("TUNED mark on the tuned session: " + (tspot != null ? "PASS" : "FAIL"));
+                    tsb.AppendLine("its tip: " + (tspot != null ? f.TunedTip(tspot.Item1) : "none") + (tspot != null && (f.TunedTip(tspot.Item1) ?? "").Contains("sb.cycle_gap_s") ? " PASS" : " FAIL"));
+                    tsb.AppendLine("TUNED marks: " + f.spots.Count(x => x.Item1.StartsWith("stats:tuned:")));
+                    var keepCode = L.Code; L.Code = "de"; f.DemoSettings(true, null, false, "stats"); save(f, "dps_settings_stats_de.png");
+                    tsb.AppendLine("German: TUNED mark shown: " + (f.spots.Any(x => x.Item1.StartsWith("stats:tuned:")) ? "PASS" : "FAIL"));
+                    L.Code = keepCode; f.DemoSettings(true, null, false, "stats");
+                    File.WriteAllText(Path.Combine(dir, "stats_tuned.txt"), tsb.ToString());
+                }
+                {
+                    // C4/C5 (1.8.2): a whole file or the old one; a broken config.json is read from its .bak, and a save over
+                    // it keeps that .bak; no .tmp left
+                    var cdir = Path.Combine(Path.GetTempPath(), "norns_cfg_" + Guid.NewGuid().ToString("N").Substring(0, 6));
+                    Directory.CreateDirectory(cdir);
+                    var cp = Path.Combine(cdir, "config.json");
+                    Func<string, int> aOf = path => Convert.ToInt32(ConfigStore.Load(path)["a"]);
+                    ConfigStore.Save(cp, new Dictionary<string, object> { { "a", 1 } });
+                    ConfigStore.Save(cp, new Dictionary<string, object> { { "a", 2 } });
+                    bool bak1 = File.Exists(cp + ".bak") && aOf(cp + ".bak") == 1 && aOf(cp) == 2;
+                    File.WriteAllText(cp, "{ \"a\": 3, ");
+                    bool fromBak = aOf(cp) == 1;
+                    ConfigStore.Save(cp, new Dictionary<string, object> { { "a", 4 } });
+                    bool kept = aOf(cp) == 4 && aOf(cp + ".bak") == 1;
+                    bool noTmp = !File.Exists(cp + ".tmp");
+                    ConfigStore.WriteAtomic(Path.Combine(cdir, "s.json"), "{}", null);
+                    ConfigStore.WriteAtomic(Path.Combine(cdir, "s.json"), "{\"x\":1}", null);
+                    bool sOk = File.ReadAllText(Path.Combine(cdir, "s.json")) == "{\"x\":1}" && !File.Exists(Path.Combine(cdir, "s.json.tmp"));
+                    File.WriteAllText(Path.Combine(dir, "config_atomic.txt"),
+                        "save keeps the last good file as .bak: " + (bak1 ? "PASS" : "FAIL") + "\r\n" +
+                        "a broken config.json is read from .bak: " + (fromBak ? "PASS" : "FAIL") + "\r\n" +
+                        "a save over a broken file keeps the good .bak: " + (kept ? "PASS" : "FAIL") + "\r\n" +
+                        "no .tmp left: " + (noTmp && sOk ? "PASS" : "FAIL") + "\r\n");
+                    try { Directory.Delete(cdir, true); } catch { }
+                }
                 f.statsScroll = 1000; save(f, "dps_settings_stats_scrolled.png"); f.statsScroll = 0;
                 f.hotSpot = "stats:readlogs"; save(f, "dps_settings_stats_readlogs_hover.png"); f.hotSpot = null;
                 f.scanNote = L.F("{0} logs: {1} sessions, +{2} ★ +{3} titans +{4} dreads", 167, 2, 1, 1, 0); f.scanNoteUntil = double.MaxValue;

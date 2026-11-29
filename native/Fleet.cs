@@ -432,16 +432,32 @@ namespace TheNorns
 
         public static void TransitionsBack()
         {
-            foreach (var h in still) if (IsWindow(h)) Transitions(h, true);
-            still.Clear();
+            lock (still)
+            {
+                foreach (var h in still) try { if (IsWindow(h)) Transitions(h, true); } catch { }
+                still.Clear();
+            }
+        }
+
+        // the clients get their transitions back also when the app ends any other way than Dispose: the process exits, a
+        // crash, Windows signs out (code review 1.8.1, A4; a kill from Task Manager runs no code)
+        static bool hooked;
+        static void HookExit()
+        {
+            if (hooked) return;
+            hooked = true;
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => TransitionsBack();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => TransitionsBack();
+            Microsoft.Win32.SystemEvents.SessionEnding += (s, e) => TransitionsBack();
         }
 
         public static bool Minimize(IntPtr h)
         {
             if (!IsWindow(h) || IsIconic(h)) return false;
-            if (still.Add(h)) Transitions(h, false);
             var p = new Placement { Length = Marshal.SizeOf(typeof(Placement)) };
-            if (!GetWindowPlacement(h, ref p)) return false;
+            if (!GetWindowPlacement(h, ref p)) return false;   // first: no attribute left on a window that is not minimized
+            HookExit();
+            lock (still) if (still.Add(h)) Transitions(h, false);
             // a maximized client must come back maximized: without WPF_RESTORETOMAXIMIZED the restore gave it its normal
             // size first, and the client jerked while resizing (test build mn2)
             if (p.ShowCmd == SwShowMaximized) p.Flags |= WpfRestoreToMaximized;

@@ -104,7 +104,7 @@ namespace TheNorns
         {
             var ship = ShipOf(other);
             if (ship == null || IsWreck(other)) return false;
-            if (string.Equals(NameOf(other), ship, StringComparison.OrdinalIgnoreCase)) return true;
+            if (!IsShipLabel(other) && string.Equals(NameOf(other), ship, StringComparison.OrdinalIgnoreCase)) return true;
             if (!PvpDb.Loaded) return false;
             string table; PvpDb.Find(ship, out table);
             return table != "ships";
@@ -191,8 +191,14 @@ namespace TheNorns
         public static string ShipOf(string other)
         {
             var m = Regex.Match(other ?? "", @"\(([^()]+)\)\s*$");
+            if (m.Success) return m.Groups[1].Value.Trim();
+            m = ShipLabel.Match(other ?? "");
             return m.Success ? m.Groups[1].Value.Trim() : null;
         }
+        // "Gnosis [ALLY]": the neut, nos and tackle lines name the ship and its ticker, no character (code review 1.8.1,
+        // C21); its name is then the ship's
+        static readonly Regex ShipLabel = new Regex(@"^([^\[\]()<>]+?)\s+\[[^\[\]()]+\]\s*$");
+        public static bool IsShipLabel(string other) { return ShipLabel.IsMatch(other ?? ""); }
         public static string NameOf(string other)
         {
             var s = other ?? "";
@@ -245,10 +251,16 @@ namespace TheNorns
         // a missile line names the charge, not the launcher (owner, 28.11.2026: Mjolnir and Nova Rage Heavy Assault Missile
         // were two rows of one launcher). A charge is grouped under the fit's launcher that takes its charge group, else
         // under the group ("Advanced " dropped: T1 and T2 missiles of one size are one row)
+        // the UI thread and the history scan (a worker thread) both call it: one lock (code review 1.8.1, C17)
         static string groupFit; static readonly Dictionary<string, string> groupOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static readonly object groupLock = new object();
         public static string WeaponGroup(string name)
         {
             if (string.IsNullOrEmpty(name) || !PvpDb.Loaded) return name;
+            lock (groupLock) return WeaponGroupLocked(name);
+        }
+        static string WeaponGroupLocked(string name)
+        {
             string fit = DpsForm.PvpFitText ?? "";
             if (groupFit != fit) { groupFit = fit; groupOf.Clear(); }
             string r;
@@ -389,7 +401,7 @@ namespace TheNorns
         {
             return Others.Where(e => e.Kind == kind && e.Dir == dir && e.T <= now && (now - e.T).TotalSeconds <= s);
         }
-        public static string Who(string other) { return NameOf(other) + (ShipOf(other) != null ? " (" + ShipOf(other) + ")" : ""); }
+        public static string Who(string other) { return IsShipLabel(other) ? ShipOf(other) : NameOf(other) + (ShipOf(other) != null ? " (" + ShipOf(other) + ")" : ""); }
 
         // EWAR pods: the enemy modules on me (Figma 10). Only what the client writes to the log: scram, point, neut, nos.
         // Web, ECM, damp, TD and TP are not in the log (owner's logs 28.11.2026, both sides of a webbed fight): no pod.
@@ -591,10 +603,12 @@ namespace TheNorns
         public static double DroneCycle(string weapon)
         {
             double v;
-            if (droneRof.TryGetValue(weapon ?? "", out v)) return v;
+            // the DB not read yet: no answer to keep, or every drone stays "no drone" for the run (code review 1.8.1, C18)
+            if (!PvpDb.Loaded) return -1;
+            lock (droneRof) if (droneRof.TryGetValue(weapon ?? "", out v)) return v;
             string table; var rec = PvpDb.Find(weapon, out table);
             v = rec != null && table == "drones" ? (rec.ContainsKey("rof_ms") ? Math.Max(1, Convert.ToDouble(rec["rof_ms"], CultureInfo.InvariantCulture) / 1000) : 4) : -1;
-            droneRof[weapon ?? ""] = v;
+            lock (droneRof) droneRof[weapon ?? ""] = v;
             return v;
         }
         public static bool IsDrone(string weapon) { return !string.IsNullOrEmpty(weapon) && DroneCycle(weapon) > 0; }
@@ -628,7 +642,9 @@ namespace TheNorns
 
         // the fight is over (no line for RecapS) and something was shot: the recap card
         public bool Idle(DateTime now) { return Last != DateTime.MinValue && ((now - Last).TotalSeconds >= IdleS || LeftAt != null && now >= LeftAt.Value); }
-        public bool Over(DateTime now) { return Last != DateTime.MinValue && ((now - Last).TotalSeconds >= RecapS || LeftAt != null && now >= LeftAt.Value) && Events.Any(e => e.Amount > 0); }
+        // (and not before the fight's own end, QuietS: a reload pause must not show a card that the next volley takes away;
+        // code review 1.8.1, C19)
+        public bool Over(DateTime now) { return Last != DateTime.MinValue && ((now - Last).TotalSeconds >= Math.Max(RecapS, QuietS) || LeftAt != null && now >= LeftAt.Value) && Events.Any(e => e.Amount > 0); }
         // the recap's timeline: (time, text, detail), the first of each
         public List<Tuple<DateTime, string, string, string>> Timeline()
         {
@@ -828,6 +844,8 @@ namespace TheNorns
     partial class DpsForm
     {
         PvpFight pvpFight = new PvpFight();
+        // selftest: "now" at the recap, no earlier than the fight's end (Over: RecapS and QuietS, code review 1.8.1, C19)
+        public void DemoAtRecap() { var need = pvpFight.Last.AddSeconds(Math.Max(PvpFight.RecapS, pvpFight.QuietS) + 1); if (DemoNow == null || DemoNow.Value < need) DemoNow = need; }
         readonly PvpFight pvpIdle = new PvpFight();   // the modules after the fight: empty, their placeholders
         float pvpContentH;                  // the HUD's height in the last frame: the body follows it (Body.cs DesiredHeight)
         string pvpPilot;                    // the log read in PvP mode (picked when the mode starts)
@@ -1981,6 +1999,7 @@ namespace TheNorns
                 {
                     f.DemoPvpLines(pilot, lines.Where(l => { var t = timeOf(l); return t != null && t.Value <= at; }));
                     f.DemoNow = at;
+                    if (name.EndsWith("_3_recap.png", StringComparison.Ordinal)) f.DemoAtRecap();   // the fight's end, its lines only
                     f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                     using (var b = f.Draw()) b.Save(Path.Combine(dir, name), System.Drawing.Imaging.ImageFormat.Png);
                 };

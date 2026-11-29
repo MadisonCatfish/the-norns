@@ -23,6 +23,7 @@ namespace TheNorns
         public int Titans, Dreads;   // from 1.5.0 (owner, 31.10.2026); 0 in the files before
         public List<long[]> SiteList = new List<long[]>();   // start ticks, end ticks, ISK
         public bool Current;   // this session: no site closed yet means no time, not the session's length
+        public List<string> TunedKeys;   // saved while tuned (Tune.cs): the keys changed; null: not tuned (code review 1.8.1, B4)
 
         // the mean clear time of a site (owner, 1.5.2: the list's second column); from the sites kept, else, for the
         // files before 1.5.0 that have none, the session's length over its sites; null with nothing to go by
@@ -67,7 +68,7 @@ namespace TheNorns
         {
             // the site under way counts too
             var tr = stats.Tracker;
-            return new SessionInfo { Start = session.Start, End = DateTime.Now, Sites = session.Sites + (tr.CurrentAnomalyIsk > 0 ? 1 : 0), Isk = session.Isk + tr.CurrentAnomalyIsk, Spawns = stats.Spawns.Count, Titans = Titans, Dreads = Dreads, SiteList = session.SiteList, Current = true };
+            return new SessionInfo { Start = session.Start, End = DateTime.Now, Sites = session.Sites + (tr.CurrentAnomalyIsk > 0 ? 1 : 0), Isk = session.Isk + tr.CurrentAnomalyIsk, Spawns = stats.Spawns.Count, Titans = Titans, Dreads = Dreads, SiteList = session.SiteList, Current = true, TunedKeys = TunedNow() };
         }
         // the titans and pirate dreadnoughts of this session: each spawn once (a name seen again within 10 minutes is the same)
         int Titans { get { return stats.Sightings.Count(x => x.Kind == 2); } }
@@ -79,21 +80,32 @@ namespace TheNorns
         void SaveSession()
         {
             if (SelfTesting || !Standalone || session.Sites == 0) return;
-            if (Tune.AnyChanged) return;   // tuned values would go into the saved history (TuneWindow.cs): not kept while tuned
             try
             {
                 Directory.CreateDirectory(SessionDir);
+                var tuned = TunedNow();
                 var o = new Dictionary<string, object>
                 {
                     { "start", session.Start.ToString("o", CultureInfo.InvariantCulture) },
                     { "end", DateTime.Now.ToString("o", CultureInfo.InvariantCulture) },
                     { "format", SessionFormat },
                     { "sites", session.Sites }, { "isk", session.Isk }, { "spawns", stats.Spawns.Count }, { "titans", Titans }, { "dreads", Dreads },
+                    { "tuned", tuned != null },   // tuned values were on: the session is kept, with a TUNED mark (owner, 29.11.2026)
+                    { "tuned_keys", tuned ?? new List<string>() },
                     { "site_list", session.SiteList.Select(x => new Dictionary<string, object> { { "start", new DateTime(x[0]).ToString("o", CultureInfo.InvariantCulture) }, { "end", new DateTime(x[1]).ToString("o", CultureInfo.InvariantCulture) }, { "isk", x[2] } }).ToList() },
                 };
-                File.WriteAllText(SessionFile, new JavaScriptSerializer().Serialize(o));
+                ConfigStore.WriteAtomic(SessionFile, new JavaScriptSerializer().Serialize(o), null);   // a crash never leaves half a file (C5)
             }
             catch { }
+        }
+
+        // the keys tuned at any save of this session (a site closed while tuned), so a reset before the last site does not
+        // clear the mark; null: never tuned in this session
+        readonly SortedSet<string> sessionTuned = new SortedSet<string>(StringComparer.Ordinal);
+        List<string> TunedNow()
+        {
+            if (Tune.Enabled && Tune.AnyChanged) foreach (var k in Tune.ChangedKeys()) sessionTuned.Add(k);
+            return sessionTuned.Count > 0 ? sessionTuned.ToList() : null;
         }
 
         // "site_list" of a session file (from 1.5.0): each site's start, end and ISK; empty where the file has none
@@ -145,7 +157,13 @@ namespace TheNorns
                             Titans = o.ContainsKey("titans") ? Convert.ToInt32(o["titans"], CultureInfo.InvariantCulture) : 0,   // before 1.5: none kept
                             Dreads = o.ContainsKey("dreads") ? Convert.ToInt32(o["dreads"], CultureInfo.InvariantCulture) : 0,
                             SiteList = SiteListOf(o),
+                            TunedKeys = o.ContainsKey("tuned") && o["tuned"] is bool && (bool)o["tuned"] ? ((o.ContainsKey("tuned_keys") ? o["tuned_keys"] as object[] : null) ?? new object[0]).Select(k => Convert.ToString(k)).ToList() : null,   // from 1.8.2
                         });
+                    }
+                    catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is InvalidCastException)
+                    {
+                        // not a session (cut off, or edited by hand): kept as .bad for a look, not read again (code review 1.8.1, C5)
+                        try { File.Move(f, Path.ChangeExtension(f, ".bad")); } catch { }
                     }
                     catch { }
                 }
@@ -176,8 +194,17 @@ namespace TheNorns
             return a == b ? a : a + " – " + b;
         }
 
+        readonly Dictionary<string, List<string>> tunedTips = new Dictionary<string, List<string>>();   // "stats:tuned:N": the row's tuned keys
+        // the TUNED mark's tip: Tuning is English only (as the tray's)
+        string TunedTip(string spot)
+        {
+            List<string> keys;
+            if (spot == null || !tunedTips.TryGetValue(spot, out keys)) return null;
+            return keys.Count == 0 ? "Saved with tuned values" : "Saved with tuned values: " + string.Join(", ", keys);
+        }
         void PaintStats(Graphics g, RectangleF c, float y, Action<float> line)
         {
+            tunedTips.Clear();
             if (DemoStatFrom != null) { statFrom = DemoStatFrom; statTo = DemoStatTo; }
             if (sessions == null) sessions = ReadSessions();
             var cur = CurrentSession();
@@ -282,6 +309,18 @@ namespace TheNorns
                     if (pair.Item1 <= 0) continue;
                     IconCount(g, pair.Item1, pair.Item2, pair.Item3, vf, pair.Item4, px + pw, ry + U(0.5f), 2, pair.Item5);
                     px += U(16);
+                }
+                if (x.TunedKeys != null)   // saved while tuned (owner, 29.11.2026): TUNED after the spawn marks, in the band mark's tone; the keys as its tip
+                {
+                    var tf = NornsFonts.Body(U(5.2f));
+                    var tsz = g.MeasureString("TUNED", tf, 1000, StringFormat.GenericTypographic);
+                    float tux = px + U(2);   // the next pair's place
+                    if (tux + tsz.Width < ivx - U(4))
+                    {
+                        using (var db = new SolidBrush(BodyTheme.Dread)) g.DrawString("TUNED", tf, db, tux, ry + U(1.6f), StringFormat.GenericTypographic);
+                        var tr = RectangleF.Intersect(new RectangleF(tux, ry, tsz.Width, rowH), statsView);
+                        if (tr.Width > 0 && tr.Height > 0) { var id = "stats:tuned:" + tunedTips.Count; spots.Add(Tuple.Create(id, tr)); tunedTips[id] = x.TunedKeys; }
+                    }
                 }
                 ry += rowH;
             }

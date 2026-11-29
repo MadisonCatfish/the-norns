@@ -82,6 +82,60 @@ namespace TheNorns
             return null;
         }
 
+        // the area hits of a log that count (B2): my area hits on one pilot, no pause over GapS between them, are one run;
+        // a run counts whole when a hostile act on me falls in it or within GapS of it: that pilot's hit or miss on me, or a
+        // pilot's tackle, neut or nos on me (those lines name the ship only). Key: name + "|" + the hit's time
+        static HashSet<string> AreaHitsKept(string path, HashSet<string> own)
+        {
+            var hostile = HostileOnMe(path, own);
+            var area = new List<Tuple<DateTime, string>>();
+            string pilot = null;
+            foreach (var line in Lines(path))
+            {
+                if (pilot == null) { int li = line.IndexOf("Listener:", StringComparison.Ordinal); if (li >= 0) pilot = line.Substring(li + 9).Trim(); continue; }
+                if (line.IndexOf("(combat)", StringComparison.Ordinal) < 0) continue;
+                var e = GameLogParser.ParseLine(line, pilot) as DmgEvent;
+                if (e != null && e.Out && IsArea(!string.IsNullOrEmpty(e.Weapon) ? e.Weapon : e.MissWeapon)) area.Add(Tuple.Create(e.T, PvpFight.NameOf(e.Other)));
+            }
+            var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in area.GroupBy(x => x.Item2, StringComparer.OrdinalIgnoreCase))
+            {
+                var ts = g.Select(x => x.Item1).OrderBy(x => x).ToList();
+                for (int i = 0; i < ts.Count; )
+                {
+                    int j = i;
+                    while (j + 1 < ts.Count && (ts[j + 1] - ts[j]).TotalSeconds <= PvpFight.GapS) j++;
+                    DateTime a = ts[i].AddSeconds(-PvpFight.GapS), b = ts[j].AddSeconds(PvpFight.GapS);
+                    if (hostile.Any(h => h.Item1 >= a && h.Item1 <= b && (h.Item2 == null || string.Equals(h.Item2, g.Key, StringComparison.OrdinalIgnoreCase))))
+                        for (int k = i; k <= j; k++) kept.Add(g.Key + "|" + ts[k].Ticks);
+                    i = j + 1;
+                }
+            }
+            return kept;
+        }
+
+        // the hostile acts on me in a log: a pilot's hit or miss on me (with the pilot's name), a pilot's tackle, neut or
+        // nos on me (null: those lines name the ship only)
+        static List<Tuple<DateTime, string>> HostileOnMe(string path, HashSet<string> own)
+        {
+            var r = new List<Tuple<DateTime, string>>();
+            string pilot = null;
+            foreach (var line in Lines(path))
+            {
+                if (pilot == null) { int li = line.IndexOf("Listener:", StringComparison.Ordinal); if (li >= 0) pilot = line.Substring(li + 9).Trim(); continue; }
+                if (line.IndexOf("(combat)", StringComparison.Ordinal) < 0) continue;
+                var o = GameLogParser.ParseLine(line, pilot);
+                var e = o as DmgEvent; var pe = PvpFight.AsPvp(o);
+                string other = e != null ? e.Other : pe != null ? pe.Other : null;
+                if (other == null || other.IndexOfAny(new[] { '[', '<' }) < 0 || PvpFight.IsWreck(other) || PvpFight.ShipOf(other) == null) continue;   // an NPC: no ticker
+                var name = PvpFight.NameOf(other);
+                if (own != null && own.Contains(name)) continue;
+                if (e != null && !e.Out) r.Add(Tuple.Create(e.T, name));
+                else if (pe != null && pe.Dir == 1 && PvpFight.PodKinds.Contains(pe.Kind)) r.Add(Tuple.Create(pe.T, (string)null));
+            }
+            return r;
+        }
+
         public static List<FightRef> ScanFile(string path, HashSet<string> own = null)
         {
             var r = new List<FightRef>();
@@ -89,6 +143,7 @@ namespace TheNorns
             FightRef cur = null;
             var clock = new CycleClock(); DateTime? left = null;
             var jumps = new List<DateTime>();
+            HashSet<string> areaKept = null;   // read at the first area hit only
             foreach (var line in Lines(path))
             {
                 if (pilot == null)
@@ -124,14 +179,20 @@ namespace TheNorns
                 else continue;
                 if (PvpFight.IsWreck(other) || PvpFight.ShipOf(other) == null) continue;
                 if (own != null && own.Contains(PvpFight.NameOf(other))) continue;   // my own character: not a foe
-                // a pilot has a corp ticker: "Name[TICK](Ship)" or "Name <TICK>(Ship)"
+                // a pilot has a corp ticker: "Name[TICK](Ship)" or "Name <TICK>(Ship)"; or "Ship [TICK]" (neut, nos, tackle)
                 int par = other.LastIndexOf('(');
-                if (par <= 0 || other.IndexOfAny(new[] { '[', '<' }) < 0 || other.IndexOfAny(new[] { '[', '<' }) > par) continue;
+                if (!PvpFight.IsShipLabel(other) && (par <= 0 || other.IndexOfAny(new[] { '[', '<' }) < 0 || other.IndexOfAny(new[] { '[', '<' }) > par)) continue;
                 // a structure or a deployable: its type is no ship in pvp_db, or its name is its type
                 if (PvpFight.NotAShip(other)) continue;
                 // an area weapon (a smartbomb, a Vorton projector) hits every ship near: on a fleet mate in a ratting site
-                // it is no fight (owner's logs, 30.10.2026: smartbombs on a fleet member's Nestor with the NPCs)
-                if (e != null && e.Out && IsArea(!string.IsNullOrEmpty(e.Weapon) ? e.Weapon : e.MissWeapon)) continue;
+                // it is no fight (owner's logs, 30.10.2026: smartbombs on a fleet member's Nestor with the NPCs). The log has
+                // no fleet, so an area hit counts only near a hostile act on me: that pilot hit me, or a pilot's tackle or
+                // neut is on me (code review 1.8.1, B2: an area-weapon-only fight was lost)
+                if (e != null && e.Out && IsArea(!string.IsNullOrEmpty(e.Weapon) ? e.Weapon : e.MissWeapon))
+                {
+                    if (areaKept == null) areaKept = AreaHitsKept(path, own);
+                    if (!areaKept.Contains(PvpFight.NameOf(other) + "|" + t.Ticks)) continue;
+                }
                 if (cur == null || left != null && t > left.Value || (t - cur.Last).TotalSeconds > Math.Max(PvpFight.GapS, Tune.PvpGapCycles.V * clock.Slowest()))
                 {
                     cur = new FightRef { File = path, Pilot = pilot, First = t, Last = t };

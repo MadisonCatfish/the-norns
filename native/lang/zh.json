@@ -457,5 +457,8 @@
   "30 min": "30 分钟",
   "1 h": "1 小时",
   "1.5 h": "1.5 小时",
-  "Times as 23:36, EVE time.": "时间格式如 23:36（EVE 时间）。"
+  "Times as 23:36, EVE time.": "时间格式如 23:36（EVE 时间）。",
+  "Power display": "迷你显示屏",
+  "NO NPC": "无 NPC",
+  "VARIES": "不定"
 }

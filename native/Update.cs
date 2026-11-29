@@ -50,8 +50,8 @@ namespace TheNorns
             catch { wc.Dispose(); updateState = 7; Render(); }
         }
 
-        // null when the downloaded file is the installer: a Windows program, and when the release notes print its SHA-256
-        // (they do from 1.3.0 on), that hash. The notes are read from the release page, not the API (no rate limit)
+        // null when the downloaded file is the installer: a Windows program with the SHA-256 the release notes print
+        // (they do from 1.3.0 on); no hash there: not verified, not run. The notes are read from the release page, not the API (no rate limit)
         static string Verify(string path, string version, string file)
         {
             try
@@ -62,7 +62,7 @@ namespace TheNorns
                 string notes;
                 using (var wc = new WebClient()) { wc.Headers.Add("User-Agent", "TheNorns"); wc.Encoding = System.Text.Encoding.UTF8; notes = wc.DownloadString(ReleaseFiles + "/tag/v" + version); }
                 var m = Regex.Match(notes, Regex.Escape(file) + @"[\s\S]{0,400}?\b([0-9A-Fa-f]{64})\b");
-                if (!m.Success) return null;   // no hash in the notes: the file from the release itself is taken
+                if (!m.Success) return "no SHA-256 in the release notes";   // nothing to check it with: never run it (code review 1.8.1, C1); the release page opens
                 string hash;
                 using (var sha = SHA256.Create()) using (var f = File.OpenRead(path)) hash = BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "");
                 return hash.Equals(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase) ? null : "SHA-256 differs";
