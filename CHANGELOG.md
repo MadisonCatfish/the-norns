@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0-beta — 2026-11-29 (testing; the final release will be 1.8.1)
+
+- PvP mode: the third mode in Settings → Modes, beside Standard and Competition. The body becomes a compact PvP HUD built from your own combat log: one EVE window, one log, the character picked when the mode starts. It reads the log only and sends nothing into the game.
+- Your ship from a pasted fit (EFT text, any client language): resists, HP, EHP (also with the Assault Damage Control on) and capacitor as the Fitting window shows them. One database from CCP's static data covers every ship, weapon, charge, drone and module, Fractured Skies included.
+- The HUD: CAP (the enemy neut pressure against your peak recharge, and a clear "capacitor empty"), DPS by each weapon's own cycle, reps and spool-up; TARGET with its weak damage type and SHOOT; APPLICATION, the hit quality of each weapon over the last 20 s; an optional drones bar for your drones and the enemy's; EWAR pods beside the body for disruptors, scramblers, neuts and nosferatu on you, with the pilots. MY SHIP, the fight lines and the drones bar can be turned off. After 30 s with no combat line the modules go back to their placeholders.
+- Fight recap after a fight: the outcome (from EVE killmails only), damage dealt, peak DPS, hit quality for weapons and drones apart, a timeline from the enemy's landing, a table per weapon and the neuts on you. Copy it as text or save a picture to Pictures\The Norns. Every value has a tooltip.
+- Applied % and the target's resists: with a fit, the app works out each weapon's full damage (ship bonuses, damage modules, skills, implants) and compares it with your log. The recap shows how much of it reached the target, and TARGET shows the resists your hits point to (≈).
+- Log in with EVE (Modes → PvP → Skills) to use your real skills and implants, and to see your kills in the recap from your killmails (the game log has no kill line, so without a login the kill is unknown): read only, the token stays on your PC, encrypted for your Windows user. Without a login: all skills at V, no implants.
+- The recap also shows your own ship destroyed, from your own killmail (red, with its time in the timeline).
+- Tuning has three new pages for PvP mode: PvP HUD, PvP damage and EVE login. The Inspector shows the PvP fight and each EVE character.
+- A running EVE client's log can be picked even after more than 30 minutes without a line.
+
 ## 1.7.0 — 2026-11-24
 
 - Tuning: the numbers behind the logic, open to the player. The key with the flask in the Settings header opens it, after a warning; Open Tuning keeps tuning on after a restart. One page per module (Log, Vorton projector, Smartbombs, Anomaly timer, ISK grid, Alerts, Lightning rod): every value with a slider, Ctrl + wheel or a typed number, its limits, its default, a reset key and a line on what it does. Delete custom tuning puts every value back and turns tuning off. The Inspector shows the log lines as The Norns reads them.

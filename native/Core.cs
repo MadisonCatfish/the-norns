@@ -25,9 +25,9 @@ namespace TheNorns
     static class AppInfo
     {
         public const string Name = "The Norns";   // the app's name everywhere the user sees it
-        public const string Version = "1.7.0";
+        public const string Version = "1.8.0";
         // semantic versioning MAJOR.MINOR.PATCH; Channel "" = a stable release, "beta" / "rc.1" for previews
-        public const string Channel = "";
+        public const string Channel = "beta";
         public static string VersionText { get { return Version + (Channel != "" ? " " + Channel : ""); } }
         public static string Title { get { return Name + " " + VersionText; } }
 

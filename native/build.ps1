@@ -23,7 +23,7 @@ $info = Get-Content (Join-Path $here "Core.cs") -Raw
 $version = [regex]::Match($info, 'Version = "([^"]+)"').Groups[1].Value
 $channel = [regex]::Match($info, 'Channel = "([^"]*)"').Groups[1].Value
 $tag = if ($channel) { "$version-$channel" } else { $version }   # 1.0.0 / 1.1.0-beta
-$refs = "System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll", "System.Web.Extensions.dll" |
+$refs = "System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll", "System.Web.Extensions.dll", "System.Security.dll" |
     ForEach-Object { "/reference:$fw\$_" }
 # every *.cs of native\ (the installer's own file is in native\setup\); icon native\TheNorns.ico;
 # manifest: no elevation, per-monitor DPI
@@ -34,7 +34,7 @@ $common = "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/unsafe",
 $common += Get-ChildItem "$here\lang" -Filter *.json | ForEach-Object { "/resource:$($_.FullName),TheNorns.lang.$($_.BaseName).json" }
 # the body's fonts (OFL) and the power display's glass texture (Body.cs)
 $common += "/resource:$here\res\fonts\Orbitron.ttf,TheNorns.font.Orbitron.ttf", "/resource:$here\res\fonts\NotoSans.ttf,TheNorns.font.NotoSans.ttf", "/resource:$here\res\fonts\NotoSansSC-Regular.ttf,TheNorns.font.NotoSansSC-Regular.ttf", "/resource:$here\res\fonts\NotoSansSC-Bold.ttf,TheNorns.font.NotoSansSC-Bold.ttf",
-    "/resource:$here\res\power_glass.png,TheNorns.power_glass.png", "/resource:$here\res\glass_smudge.png,TheNorns.glass_smudge.png","/resource:$here\res\spawn_alert.wav,TheNorns.spawn_alert.wav", "/resource:$here\res\spawn_faction_toggle.wav,TheNorns.spawn_faction_toggle.wav", "/resource:$here\res\rewarp_breaker.wav,TheNorns.rewarp_breaker.wav", "/resource:$here\res\name_path.txt,TheNorns.name_path.txt", "/resource:$root\CHANGELOG.md,TheNorns.CHANGELOG.md", "/resource:$here\res\pvp_db.json,TheNorns.pvp_db.json", "/resource:$here\res\pvp_demo.log,TheNorns.pvp_demo.log"
+    "/resource:$here\res\power_glass.png,TheNorns.power_glass.png", "/resource:$here\res\glass_smudge.png,TheNorns.glass_smudge.png","/resource:$here\res\spawn_alert.wav,TheNorns.spawn_alert.wav", "/resource:$here\res\spawn_faction_toggle.wav,TheNorns.spawn_faction_toggle.wav", "/resource:$here\res\rewarp_breaker.wav,TheNorns.rewarp_breaker.wav", "/resource:$here\res\name_path.txt,TheNorns.name_path.txt", "/resource:$root\CHANGELOG.md,TheNorns.CHANGELOG.md", "/resource:$here\res\pvp_db.json,TheNorns.pvp_db.json", "/resource:$here\res\pvp_demo.log,TheNorns.pvp_demo.log", "/resource:$here\res\pvp_demo2.log,TheNorns.pvp_demo2.log", "/resource:$here\res\pvp_demo3.log,TheNorns.pvp_demo3.log", "/resource:$here\res\pvp_demo4.log,TheNorns.pvp_demo4.log", "/resource:$here\res\pvp_demo5.log,TheNorns.pvp_demo5.log", "/resource:$here\res\pvp_demo6.log,TheNorns.pvp_demo6.log"
 # a test build's label, embedded as TheNorns.testbuild.txt (Body.cs PaintBand); a release build has none
 $testRes = @()
 if ($Test) {

@@ -1,0 +1,72 @@
+# The Norns self-test: PvP mode recap (PvpHud.cs). The owner's fight 28.11.2026 18:24-18:25, names replaced: a Nightmare
+# lands (its warp stops the lock), point, blasters and Acolyte II on it; its heavy neut takes 600 GJ twice; no kill. No incoming hits.
+[ 2026.11.28 18:24:28 ] (notify) Interference from Nightmare - Pilot-N's warp prevents your sensors from locking the target.
+[ 2026.11.28 18:24:28 ] (notify) Interference from Nightmare - Pilot-N's warp prevents your sensors from locking the target.
+[ 2026.11.28 18:24:29 ] (notify) Interference from Nightmare - Pilot-N's warp prevents your sensors from locking the target.
+[ 2026.11.28 18:24:29 ] (notify) Interference from Nightmare - Pilot-N's warp prevents your sensors from locking the target.
+[ 2026.11.28 18:24:30 ] (notify) Target is invulnerable.
+[ 2026.11.28 18:24:30 ] (notify) Target is invulnerable.
+[ 2026.11.28 18:24:36 ] (combat) <color=0xff00ffff><b>3280</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Penetrates
+[ 2026.11.28 18:24:36 ] (combat) <color=0xffffffff><b>Warp disruption attempt</b> <color=0x77ffffff><font size=10>from</font> <color=0xffffffff><b>you</b> <color=0x77ffffff><font size=10>to <b><color=0xffffffff></font>Pilot-N &lt;TICK&gt;(Nightmare)
+[ 2026.11.28 18:24:38 ] (combat) <color=0xffe57f7f><b>600 GJ</b><color=0x77ffffff><font size=10> energy neutralized </font><b><color=0xffffffff>Pilot-N &lt;TICK&gt;(Nightmare)</b><color=0x77ffffff><font size=10> - Corpus X-Type Heavy Energy Neutralizer</font>
+[ 2026.11.28 18:24:38 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:39 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:40 ] (combat) <color=0xff00ffff><b>261</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Grazes
+[ 2026.11.28 18:24:42 ] (combat) <color=0xff00ffff><b>15</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Grazes
+[ 2026.11.28 18:24:42 ] (combat) <color=0xff00ffff><b>21</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:42 ] (combat) <color=0xff00ffff><b>33</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:42 ] (combat) <color=0xff00ffff><b>31</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:24:42 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:43 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:43 ] (notify) Drones engaging Nightmare - Pilot-N
+[ 2026.11.28 18:24:43 ] (combat) <color=0xff00ffff><b>35</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:45 ] (combat) Your group of Neutron Blaster Cannon II misses Pilot-N completely - Neutron Blaster Cannon II
+[ 2026.11.28 18:24:46 ] (combat) <color=0xff00ffff><b>33</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:46 ] (combat) <color=0xff00ffff><b>23</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:46 ] (combat) <color=0xff00ffff><b>14</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Grazes
+[ 2026.11.28 18:24:46 ] (combat) <color=0xff00ffff><b>31</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:47 ] (combat) <color=0xff00ffff><b>29</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:24:49 ] (combat) <color=0xff00ffff><b>1836</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Glances Off
+[ 2026.11.28 18:24:50 ] (combat) <color=0xff00ffff><b>21</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:50 ] (combat) <color=0xff00ffff><b>31</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:50 ] (combat) <color=0xff00ffff><b>35</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:50 ] (combat) <color=0xff00ffff><b>29</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:24:51 ] (combat) <color=0xff00ffff><b>29</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:24:54 ] (combat) <color=0xff00ffff><b>2565</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Hits
+[ 2026.11.28 18:24:54 ] (combat) <color=0xff00ffff><b>33</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:54 ] (combat) <color=0xff00ffff><b>24</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:54 ] (combat) <color=0xff00ffff><b>21</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:54 ] (combat) <color=0xff00ffff><b>32</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:55 ] (combat) <color=0xff00ffff><b>19</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:58 ] (combat) <color=0xff00ffff><b>23</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:58 ] (combat) <color=0xff00ffff><b>32</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:24:58 ] (combat) <color=0xff00ffff><b>31</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:24:58 ] (combat) <color=0xff00ffff><b>23</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:59 ] (combat) <color=0xff00ffff><b>19</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:24:59 ] (combat) <color=0xff00ffff><b>2502</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Hits
+[ 2026.11.28 18:25:02 ] (combat) <color=0xffe57f7f><b>600 GJ</b><color=0x77ffffff><font size=10> energy neutralized </font><b><color=0xffffffff>Pilot-N &lt;TICK&gt;(Nightmare)</b><color=0x77ffffff><font size=10> - Corpus X-Type Heavy Energy Neutralizer</font>
+[ 2026.11.28 18:25:02 ] (combat) <color=0xff00ffff><b>33</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:25:02 ] (combat) <color=0xff00ffff><b>24</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:25:02 ] (combat) <color=0xff00ffff><b>27</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:25:02 ] (combat) <color=0xff00ffff><b>27</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:25:03 ] (combat) <color=0xff00ffff><b>14</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Grazes
+[ 2026.11.28 18:25:03 ] (combat) <color=0xff00ffff><b>2918</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Penetrates
+[ 2026.11.28 18:25:05 ] (notify) You are too far away from the ESS to maintain your link
+[ 2026.11.28 18:25:06 ] (combat) <color=0xff00ffff><b>74</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Wrecks
+[ 2026.11.28 18:25:06 ] (combat) <color=0xff00ffff><b>23</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:25:06 ] (combat) <color=0xff00ffff><b>21</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:25:06 ] (combat) <color=0xff00ffff><b>19</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:25:07 ] (combat) <color=0xff00ffff><b>21</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Hits
+[ 2026.11.28 18:25:08 ] (combat) <color=0xff00ffff><b>2788</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Neutron Blaster Cannon II - Penetrates
+[ 2026.11.28 18:25:10 ] (combat) <color=0xff00ffff><b>32</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Smashes
+[ 2026.11.28 18:25:10 ] (combat) <color=0xff00ffff><b>29</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:25:10 ] (combat) <color=0xff00ffff><b>16</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Glances Off
+[ 2026.11.28 18:25:10 ] (combat) <color=0xff00ffff><b>13</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Grazes
+[ 2026.11.28 18:25:11 ] (combat) <color=0xff00ffff><b>28</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-N[TICK](Nightmare)</b><font size=10><color=0x77ffffff> - Acolyte II - Penetrates
+[ 2026.11.28 18:25:12 ] (notify) Medium F-RX Compact Capacitor Booster has run out of charges

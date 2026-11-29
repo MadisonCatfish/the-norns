@@ -330,7 +330,10 @@ namespace TheNorns
         bool hoverName, downName, hoverClose, downClose, hoverMin, downMin, hoverMode, downMode;
         public bool ShowHoverName, ShowHoverClose, ShowHoverMin, ShowHoverMode;   // selftest: draw hover states
         static string PosFile { get { return Path.Combine(AppInfo.DataDir, "dps_pos.txt"); } }
-        DateTime lastPoll = DateTime.MinValue;
+        DateTime lastPoll = DateTime.MinValue, lastPvpPoll = DateTime.MinValue;
+        // PvP mode reads the log 4 times a second (owner, 28.11.2026: a point or a neut must show sooner than in 1 s); the
+        // rest of the poll (windows, tray, sounds) keeps log.poll_ms
+        const int PvpPollMs = 250;
         int clients = -1;              // open EVE client windows at the last poll (-1: not looked yet)
         Fleet fleet;                   // the client preview & switching module (Fleet.cs); null while it is off
         public bool? DemoNoClients;    // selftest: the lamp's "no client" state
@@ -398,7 +401,8 @@ namespace TheNorns
             get
             {
                 if (settingsOpen) return (int)Math.Round(U(H));
-                if (Pvp && pvpContentH > 0) return (int)Math.Round(pvpContentH + U(Pad + StripH + Gap + 4 + 9 + 8 + 4 + BandH));
+                // PvP: the HUD's height, never more than the screen's working area
+            if (Pvp && pvpContentH > 0) return Math.Min(Screen.FromControl(this).WorkingArea.Height, (int)Math.Round(pvpContentH + U(Pad + StripH + Gap + 4 + 9 + 8 + 4 + BandH)));
                 return (int)Math.Round(U(CompactHull ? CompactH : H));
             }
         }
@@ -445,9 +449,9 @@ namespace TheNorns
                 var now = DateTime.UtcNow;
                 if ((now - lastPoll).TotalMilliseconds >= Tune.LogPollMs.V)
                 {
-                    lastPoll = now;
+                    lastPoll = lastPvpPoll = now;
                     Tune.Poll();   // tuning.json changed outside the Tuning window (only with tuning on)
-                    if (replay != null) ReplayStep(now); else { var es = tail.Poll(stats); stats.Add(es, now); FeedPvp(es); }   // PvP mode: the picked log (PvpHud.cs)
+                    if (replay != null) ReplayStep(now); else PollLogs(now);
                     SoundSpawns(now);
                     SoundFactionSpawns(now);
                     try
@@ -459,11 +463,12 @@ namespace TheNorns
                     Follow();
                     UpdateTray();   // the tray icon's state and tip (Tray.cs)
                 }
+                else if (Pvp && replay == null && (now - lastPvpPoll).TotalMilliseconds >= PvpPollMs) { lastPvpPoll = now; PollLogs(now); }
                 if (!Visible) return;   // hidden in the tray: nothing to draw
                 // the glass light follows the mouse (polled, so it also follows while dragging)
                 var mp = PointToClient(Cursor.Position);
                 glare = GlassRect.Contains(mp) ? (Point?)mp : null;
-                if (tipText != null && Clock >= tipDue) { tip.Show(tipText, this, tipAt.X, tipAt.Y, 3000); tipText = null; }
+                if (tipText != null && Clock >= tipDue) { tip.Show(tipText, this, tipAt.X, tipAt.Y, Math.Min(15000, Math.Max(3000, tipText.Length * 60))); tipText = null; }
                 // the ring pulses on while the mouse rests on a key (WM_SETCURSOR comes only when it moves)
                 if (OnPulse(mp) && ClientRectangle.Contains(mp) && WindowFromPoint(Cursor.Position) == Handle) SetCursor(PulseCursor(pulseClock.Elapsed.TotalSeconds).Handle);
                 Render();
@@ -479,6 +484,9 @@ namespace TheNorns
         static readonly double[][] ReplaySites = { new double[] { 5, 22 }, new double[] { 163, 200 } };
         DateTime? replay;
         public void StartReplay() { replay = DateTime.UtcNow; }
+        // the logs' new lines: the DPS stats and, in PvP mode, the picked log's fight (PvpHud.cs)
+        void PollLogs(DateTime now) { var es = tail.Poll(stats); stats.Add(es, now); FeedPvp(es, tail.PvpOut); }
+
         void ReplayStep(DateTime now)
         {
             double t = (now - replay.Value).TotalSeconds, last = t - 1;
@@ -508,7 +516,8 @@ namespace TheNorns
 
         // where the pulsing pointer shows: the keys, and in the settings only the spots that do something
         bool OnPulse(Point p) { return NameRect.Contains(p) || (Standalone && (CloseRect.Contains(p) || MinRect.Contains(p) || ModeRect.Contains(p))) || updateMark.Contains(p) || (!settingsOpen && (vortonFx.Contains(p) || sbFx.Contains(p) || spawnChip.Contains(p))) || (settingsOpen && spots.Any(sp => sp.Item2.Contains(p))); }
-        bool OnKey(Point p) { return NameRect.Contains(p) || (settingsOpen && GlassRect.Contains(p)) || (Standalone && (CloseRect.Contains(p) || MinRect.Contains(p) || ModeRect.Contains(p))) || vortonFx.Contains(p) || sbFx.Contains(p) || spawnChip.Contains(p) || updateMark.Contains(p); }
+        bool OnKey(Point p) { return NameRect.Contains(p) || (settingsOpen && GlassRect.Contains(p)) || (Standalone && (CloseRect.Contains(p) || MinRect.Contains(p) || ModeRect.Contains(p))) || vortonFx.Contains(p) || sbFx.Contains(p) || spawnChip.Contains(p) || updateMark.Contains(p)
+            || (Pvp && !settingsOpen && SpotAt(p) != null); }   // PvP mode: the log pick, the recap's Close (else the hull drags the window)
 
         [DllImport("user32.dll")] static extern IntPtr SetCursor(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
@@ -553,7 +562,7 @@ namespace TheNorns
             hoverName = hn; hoverClose = hc; hoverMin = hm; hoverMode = hmo; hoverFx = hv || hs; hotSpot = spot;
             // the tip after a short rest on the key, not at once (owner, 27.10.2026)
             tip.Hide(this);
-            var warn = WarnTip(spot);   // Settings -> Carousel: the EVE client's action on a hotkey (EveO.cs)
+            var warn = WarnTip(spot) ?? (Pvp && !settingsOpen ? PvpTip(spot) : null);   // Settings -> Carousel: the EVE client's action on a hotkey (EveO.cs); PvP: the recap's tips (PvpHud.cs)
             // the settings' header keys: their page's name under the key (owner, 31.10.2026)
             string head = spot == "page:stats" ? L.T("Statistics") : spot == "page:about" ? L.T("About") : spot == "tuning" ? "Tuning" /* English only, as the tray's */ : spot == "stats:calendar" ? L.T("Calendar") : spot == "stats:readlogs" ? L.T("Read logs")
                 : spot == "stats:titans" ? L.T("Titans") : spot == "stats:dreads" ? L.T("Pirate dreadnoughts") : spot == "stats:stars" ? L.T("Faction NPCs and commanders") : null;
@@ -711,6 +720,7 @@ namespace TheNorns
                     fleet.Preview.Sync(this, area, Compact || Pvp || !FleetPreview ? IntPtr.Zero : fleet.Clients.Active, () => PowerLid(bmp, area, active == null ? null : active.Character));
                     SyncDock();   // the client squares right of the body (Dock.cs)
                 }
+                SyncPods();   // PvP mode: the EWAR pods beside the body (PvpPods.cs)
             }
         }
 
@@ -2363,6 +2373,19 @@ namespace TheNorns
                     f.DemoPvp(""); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_empty.png");
                     f.DemoPvp(wolf); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_read.png");
                     f.pageScroll["modes"] = 1000; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_read_scrolled.png"); f.pageScroll["modes"] = 0;
+                    // SKILLS (Esi.cs): two characters logged in (one read 12 min ago, one whose token EVE refused), then the
+                    // browser open (Cancel); no network and no file in the self-test
+                    {
+                        Esi.Offline = true;
+                        var demoNow = new DateTime(2026, 11, 28, 20, 0, 0, DateTimeKind.Utc); EsiDemoNow = demoNow;
+                        var lvDemo = new Dictionary<int, int>(); for (int sk = 0; sk < 412; sk++) lvDemo[3300 + sk] = 4;
+                        Esi.Demo(new Esi.Pilot { Id = 1, Name = "Pilot-S", Skills = new PilotSkills { Levels = lvDemo, Implants = new List<int> { 27088, 13219, 10228 } }, Updated = demoNow.AddMinutes(-12) });
+                        Esi.Demo(new Esi.Pilot { Id = 2, Name = "Pilot-Q", Error = L.T("Log in again.") });
+                        Esi.Demo(new Esi.Pilot { Id = 3, Name = "Pilot-K", Kills = false, Skills = new PilotSkills { Levels = lvDemo, Implants = new List<int>() }, Updated = demoNow.AddMinutes(-40) });
+                        f.DemoPvp(wolf); f.pageScroll["modes"] = 1000; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_skills.png");
+                        Esi.LoginState = "wait"; f.DemoSettings(true, null, false, "modes"); f.Draw().Dispose(); save(f, "dps_settings_modes_pvp_skills_login.png");
+                        Esi.LoginState = null; foreach (var pl in Esi.Pilots) Esi.Remove(pl.Id); EsiDemoNow = null; f.pageScroll["modes"] = 0;
+                    }
                     f.DemoPvp(wolf.Replace("[Wolf,", "[Wollf,")); f.DemoSettings(true, null, false, "modes"); save(f, "dps_settings_modes_pvp_error.png");
                     f.DemoPvp("", L.T("Not a fit: the first line must be [Ship, Fit name].")); f.DemoSettings(true, "pvp:paste", false, "modes"); save(f, "dps_settings_modes_pvp_notfit.png");
                     f.DemoPvp(wolf, null, true); f.DemoSettings(true, "pvp:unfold", false, "modes"); save(f, "dps_settings_modes_pvp_unfolded.png");
@@ -2373,7 +2396,8 @@ namespace TheNorns
                 // read by GameLogParser; the enemy's 200mm AutoCannon II deals KIN with any ammo (an alarm on a weak KIN)
                 {
                     var keepFit = PvpFitText; bool keepPvp = Pvp, keepComp = Competition; int keepLayer = PvpTankLayer; var keepNow = f.DemoNow;
-                    Pvp = true; Competition = false; PvpTankLayer = -1;
+                    bool keepDronesBar = PvpDronesBar, keepRecapCard = PvpFightRecap, keepMyShip = PvpMyShip, keepLines = PvpFightLines; string keepPodSide = PvpPodSide;
+                    Pvp = true; Competition = false; PvpTankLayer = -1; PvpDronesBar = false; PvpFightRecap = true; PvpMyShip = true; PvpFightLines = true; PvpPodSide = "left";
                     var gnosis = "[Gnosis, PvP demo]\nDamage Control II\n1600mm Steel Plates II\nExplosive Coating II\nThermal Coating II\n\nWarp Disruptor II\nMedium Infectious Scoped Energy Neutralizer\n\n150mm Light AutoCannon I\n150mm Light AutoCannon I\nSmall Gremlin Compact Energy Neutralizer\n\nMedium Trimark Armor Pump I\n\nHobgoblin II x5";
                     var demoLog = new List<string>();
                     using (var rs = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("TheNorns.pvp_demo.log"))
@@ -2393,11 +2417,276 @@ namespace TheNorns
                     // the same fight with KIN coated: the autocannons hit a closed resist
                     f.DemoPvp(gnosis.Replace("Thermal Coating II", "Kinetic Coating II")); f.DemoPvpLines("Pilot-G", until("07:40:40")); pvpSave("dps_pvp_holds.png"); f.DemoPvp(gnosis);
                     f.DemoPvpLines("Pilot-G", until("07:45:40")); at("07:45:41"); pvpSave("dps_pvp_wreck.png");
+                    // kills from EVE killmails only (owner, 29.11.2026): the wreck shots set no kill. The recap's outcome per
+                    // state: not logged in, checking, the killmail of the Ibis, no kill after 15 min, an old token
+                    {
+                        var kchk = new System.Text.StringBuilder();
+                        Func<DateTime, Esi.KillState> kstate = n => { f.pvpFight.CheckKills(n); return f.pvpFight.KillState; };
+                        f.DemoPvpLines("Pilot-G", until("07:59:59")); at("07:46:20");
+                        kchk.AppendLine("wreck shots, no login: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill == null ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_unknown.png");
+                        var kp = new Esi.Pilot { Id = 7, Name = "Pilot-G", Kills = true, KillsRead = new DateTime(2026, 11, 28, 7, 45, 0, DateTimeKind.Utc) };
+                        Esi.Demo(kp);
+                        kchk.AppendLine("logged in, no read since the fight: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.Checking ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_checking.png");
+                        kp.KillList = new List<Esi.Kill>
+                        {
+                            new Esi.Kill { Id = 1, T = new DateTime(2026, 11, 28, 7, 45, 24, DateTimeKind.Utc), VictimId = 9, Victim = "Pilot-W", ShipType = PvpDb.IdOf("Ibis") },
+                            new Esi.Kill { Id = 2, T = new DateTime(2026, 11, 28, 6, 10, 0, DateTimeKind.Utc), VictimId = 9, Victim = "Pilot-W", ShipType = PvpDb.IdOf("Ibis") },   // another fight
+                        };
+                        kp.KillsRead = new DateTime(2026, 11, 28, 7, 46, 10, DateTimeKind.Utc);
+                        kchk.AppendLine("killmail of the Ibis: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill != null && f.pvpFight.Kills.Count == 1 ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_found.png");
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_kill_text.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                        // my own Gnosis lost in the same fight (owner, 29.11.2026): the loss line under the kill, red in the timeline
+                        kp.KillList.Add(new Esi.Kill { Id = 4, T = new DateTime(2026, 11, 28, 7, 45, 48, DateTimeKind.Utc), VictimId = 7, Victim = "Pilot-G", ShipType = PvpDb.IdOf("Gnosis"), Mine = true });
+                        kchk.AppendLine("the kill and my loss: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill != null && f.pvpFight.Loss != null && f.pvpFight.Kills.Count == 1 ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_loss.png");
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_kill_loss_text.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                        kp.KillList.RemoveAll(k => k.Id != 4);
+                        kchk.AppendLine("only my loss, in the watch time: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.Checking && f.pvpFight.Loss != null ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_lossonly.png");
+                        kp.KillList.RemoveAll(k => k.Id == 4);
+                        kp.KillList.Add(new Esi.Kill { Id = 1, T = new DateTime(2026, 11, 28, 7, 45, 24, DateTimeKind.Utc), VictimId = 9, Victim = "Pilot-W", ShipType = PvpDb.IdOf("Ibis") });
+                        f.DemoPvpLines("Pilot-G", until("07:45:40")); at("07:45:41"); pvpSave("dps_pvp_wreck_kill.png");
+                        kp.KillList = new List<Esi.Kill> { new Esi.Kill { Id = 3, T = new DateTime(2026, 11, 28, 7, 45, 24, DateTimeKind.Utc), VictimId = 9, Victim = "Pilot-Y", ShipType = PvpDb.IdOf("Ibis") } };
+                        f.DemoPvpLines("Pilot-G", until("07:59:59")); at("07:46:20");
+                        kchk.AppendLine("killmail of another pilot's Ibis: " + kstate(f.DemoNow.Value) + (f.pvpFight.TargetKill == null && f.pvpFight.Kills.Count == 1 ? " PASS" : " FAIL"));
+                        kp.KillList = new List<Esi.Kill>(); kp.KillsRead = new DateTime(2026, 11, 28, 8, 1, 0, DateTimeKind.Utc); at("08:01:30");
+                        kchk.AppendLine("read 15 min after the fight, no kill: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.None ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_none.png");
+                        kp.Kills = false; at("07:46:20");
+                        kchk.AppendLine("old token, no kills scope: " + kstate(f.DemoNow.Value) + (f.pvpFight.KillState == Esi.KillState.NoScope ? " PASS" : " FAIL"));
+                        pvpSave("dps_pvp_kill_noscope.png");
+                        Esi.Remove(7);
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_kills.txt"), kchk.ToString());
+                    }
                     f.DemoPvp(""); f.DemoPvpLines("Pilot-G", until("07:40:40")); at("07:40:41"); pvpSave("dps_pvp_nofit.png");
                     f.DemoPvp(gnosis); f.DemoPvpLines("Pilot-G", until("07:40:40"));
                     TestCompact(f, true); pvpSave("dps_pvp_mini.png"); TestCompact(f, false);
                     UiScale = 1.5f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.Size = new Size(f.DesiredWidth, f.DesiredHeight); pvpSave("dps_pvp_fight_150.png");
                     UiScale = 1.25f; if (f.shell != null) { f.shell.Dispose(); f.shell = null; } f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+
+                    // HUD part 2 (owner, 28.11.2026): pods, capacitor, reps, spool, DPS in / out, drones, recap. Real fights,
+                    // names replaced: res\pvp_demo2.log (a Sabre neuted, repaired, hit by a spooling Entropic Disintegrator),
+                    // pvp_demo3.log (a small gang: autocannons, Hobgoblins, enemy drones), pvp_demo4.log (a Wolf: capacitor dry)
+                    Func<string, List<string>> readLog = res =>
+                    {
+                        var l = new List<string>();
+                        using (var rs = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(res))
+                        using (var rd = new StreamReader(rs, System.Text.Encoding.UTF8)) { string ln; while ((ln = rd.ReadLine()) != null) if (!ln.StartsWith("#")) l.Add(ln); }
+                        return l;
+                    };
+                    Func<List<string>, string, IEnumerable<string>> upTo = (log, hms) => log.Where(l => string.CompareOrdinal(l.Substring(13, 8), hms) <= 0);
+                    Action<int, int, string> atDay = (mon, day, hms) => f.DemoNow = new DateTime(2026, mon, day, int.Parse(hms.Substring(0, 2)), int.Parse(hms.Substring(3, 2)), int.Parse(hms.Substring(6, 2)), DateTimeKind.Utc);
+                    // the body with its EWAR pods beside it, as on the screen
+                    Action<string> podSave = name =>
+                    {
+                        f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                        f.DemoPods = f.pvpFight.Pods(f.DemoNow.Value);
+                        using (var b = f.DrawWithPods()) b.Save(Path.Combine(dir, name), ImageFormat.Png);
+                        f.DemoPods = null;
+                    };
+                    // the Sabre: neut on it, armor reps on it, the Kikimora's Entropic Disintegrator spooling
+                    var dictor = readLog("TheNorns.pvp_demo2.log");
+                    var sabre = "[Sabre, PvP demo]\nDamage Control II\n200mm Steel Plates II\nEnergized Adaptive Nano Membrane II\n\n5MN Y-T8 Compact Microwarpdrive\nWarp Scrambler II\n\nInterdiction Sphere Launcher I\n125mm Gatling AutoCannon II\n125mm Gatling AutoCannon II\n125mm Gatling AutoCannon II\n125mm Gatling AutoCannon II\n125mm Gatling AutoCannon II\n\nSmall Trimark Armor Pump I\nSmall Trimark Armor Pump I";
+                    f.DemoPvp(sabre); f.DemoPvpLogs = new List<string> { "Pilot-D" }; f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-D", upTo(dictor, "19:47:53")); atDay(11, 27, "19:47:53"); podSave("dps_pvp_sabre_pods.png");
+                    PvpPodSide = "right"; podSave("dps_pvp_sabre_pods_right.png");
+                    PvpPodSide = "top"; podSave("dps_pvp_sabre_pods_top.png");
+                    PvpPodSide = "left"; f.DemoDock = new List<string> { "Pilot-D", "Pilot-2", "Pilot-3" }; f.DemoDockActive = 0; DockSide = "left"; podSave("dps_pvp_sabre_pods_dock.png");
+                    f.DemoDock = null; DockSide = "right";
+                    f.DemoPvpLines("Pilot-D", upTo(dictor, "19:48:35")); atDay(11, 27, "19:48:35"); podSave("dps_pvp_sabre_capdry.png");
+                    // the recap: 25 s after the last line
+                    f.DemoPvpLines("Pilot-D", dictor); atDay(11, 27, "19:51:40"); pvpSave("dps_pvp_recap_sabre.png");
+                    f.hotSpot = "pvp:recap:close"; pvpSave("dps_pvp_recap_hover.png"); f.hotSpot = null;
+                    PvpFightRecap = false; pvpSave("dps_pvp_recap_off.png"); PvpFightRecap = true;
+                    // the small gang: my Hobgoblins and the enemy's drones, the drones bar on (and off: the place is not kept)
+                    var gang = readLog("TheNorns.pvp_demo3.log");
+                    var cane = "[Hurricane, PvP demo]\nDamage Control II\n1600mm Steel Plates II\n1600mm Steel Plates II\nEnergized Adaptive Nano Membrane II\nExplosive Coating II\n\n50MN Y-T8 Compact Microwarpdrive\nWarp Scrambler II\n\n425mm AutoCannon II\n425mm AutoCannon II\n425mm AutoCannon II\n425mm AutoCannon II\n425mm AutoCannon II\nSmall Ghoul Compact Energy Nosferatu\n\nMedium Trimark Armor Pump I\n\nHobgoblin II x5";
+                    f.DemoPvp(cane); f.DemoPvpLogs = new List<string> { "Pilot-X" }; f.pvpPilot = null;
+                    PvpDronesBar = true;
+                    f.DemoPvpLines("Pilot-X", upTo(gang, "00:56:30")); atDay(11, 19, "00:56:30"); podSave("dps_pvp_drones.png");
+                    f.DemoPvpLines("Pilot-X", upTo(gang, "00:55:05")); atDay(11, 19, "00:55:05"); pvpSave("dps_pvp_drones_empty.png");
+                    f.DemoPvpLines("Pilot-X", upTo(gang, "00:57:30")); atDay(11, 19, "00:57:30"); podSave("dps_pvp_drones_late.png");
+                    PvpDronesBar = false; f.DemoPvpLines("Pilot-X", upTo(gang, "00:56:30")); atDay(11, 19, "00:56:30"); pvpSave("dps_pvp_drones_off.png");
+                    f.DemoPvpLines("Pilot-X", gang); atDay(11, 19, "00:58:30"); pvpSave("dps_pvp_recap_gang.png");
+                    // the Wolf: its capacitor dry (a module did not start), full and mini
+                    var wolfLog = readLog("TheNorns.pvp_demo4.log");
+                    var wolfFit = "[Wolf, **Wolf]\nShadow Serpentis Kinetic Coating\nSmall Ancillary Armor Repairer\nDark Blood Explosive Coating\nGyrostabilizer II\nAssault Damage Control II\n\nWarp Scrambler II\n5MN Y-T8 Compact Microwarpdrive\n\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\n200mm AutoCannon II\nSmall Ghoul Compact Energy Nosferatu\n\nSmall Projectile Collision Accelerator I\nSmall Projectile Burst Aerator I\n\nHail S x3000\nBarrage S x2136\nRepublic Fleet EMP S x2500\nRepublic Fleet Phased Plasma S x2500\nNanite Repair Paste x100\nRepublic Fleet Large Cap Battery x1";
+                    f.DemoPvp(wolfFit); f.DemoPvpLogs = new List<string> { "Pilot-W" }; f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-W", upTo(wolfLog, "07:40:30")); atDay(11, 28, "07:40:30"); podSave("dps_pvp_wolf_capempty.png");
+                    TestCompact(f, true); pvpSave("dps_pvp_wolf_capempty_mini.png"); TestCompact(f, false);
+                    // the recap of the owner's Nightmare fight (res\pvp_demo5.log, names replaced): the enemy lands, no kill, a heavy neut
+                    f.DemoPvpLogs = new List<string> { "Pilot-S" }; f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-S", readLog("TheNorns.pvp_demo5.log")); atDay(11, 28, "18:25:40"); pvpSave("dps_pvp_recap_nightmare.png");
+                    // the recap's keys: copy (hover, the note after a click), the saved picture (no keys), the copied text
+                    f.hotSpot = "pvp:recap:copy"; f.RecapNote(L.T("Copied"), false); pvpSave("dps_pvp_recap_copied.png"); f.hotSpot = null; f.recapMsg = null;
+                    f.recapShooting = true; pvpSave("dps_pvp_recap_picture.png"); f.recapShooting = false;
+                    File.WriteAllText(Path.Combine(dir, "dps_pvp_recap_text.txt"), f.RecapText(), new System.Text.UTF8Encoding(false));
+                    // MY SHIP off (Modes -> PvP; owner, 28.11.2026): the Sabre's fight, full and mini
+                    PvpMyShip = false; f.DemoPvp(sabre); f.DemoPvpLogs = new List<string> { "Pilot-D" }; f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-D", upTo(dictor, "19:47:53")); atDay(11, 27, "19:47:53"); podSave("dps_pvp_myship_off.png");
+                    TestCompact(f, true); pvpSave("dps_pvp_myship_off_mini.png"); TestCompact(f, false);
+                    PvpFightLines = false; podSave("dps_pvp_lines_off.png");
+                    PvpMyShip = true; podSave("dps_pvp_lines_off_myship_on.png"); PvpFightLines = keepLines;
+                    // blasters on me (owner, 28.11.2026): THM on my weakest resist (red), KIN on a resist that holds (lit, a thin frame)
+                    var kiki = "[Kikimora, blasters demo]\nDamage Control II\n\n5MN Y-T8 Compact Microwarpdrive\nMedium Shield Extender II\nEM Shield Hardener II\nMultispectrum Shield Hardener II Shield Hardener II\n\nLight Entropic Disintegrator II\n\nSmall Core Defense Field Extender I";
+                    f.DemoPvp(kiki); f.DemoPvpLogs = new List<string> { "Pilot-K" }; f.pvpPilot = null;
+                    var blast = new List<string>();
+                    for (int i = 0; i < 12; i++)
+                    {
+                        string ts = "[ 2026.11.28 08:00:" + (10 + i * 2).ToString("00", CultureInfo.InvariantCulture) + " ] (combat) ";
+                        blast.Add(ts + "<color=0xffcc0000><b>" + (60 + i * 3) + "</b> <color=0x77ffffff><font size=10>from</font> <b><color=0xffffffff>Pilot-H[TICK](Hecate)</b><font size=10><color=0x77ffffff> - Light Neutron Blaster II - Hits");
+                        blast.Add(ts + "<color=0xff00ffff><b>40</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-H[TICK](Hecate)</b><font size=10><color=0x77ffffff> - Light Entropic Disintegrator II - Hits");
+                    }
+                    PvpFightLines = false; f.DemoPvpLines("Pilot-K", blast); atDay(11, 28, "08:00:33"); podSave("dps_pvp_blasters.png"); PvpFightLines = keepLines;
+                    // APPLICATION's rows from the fit (owner, 28.11.2026): the Tholos has 3 weapon groups (+2 drone types, bar off)
+                    var tholos = "[Tholos, **Tholos 618 DPS Cap]\nCapacitor Power Relay II\nMicro Auxiliary Power Core II\n\nSmall Compact Pb-Acid Cap Battery\nSmall Compact Pb-Acid Cap Battery\nSmall Compact Pb-Acid Cap Battery\nCompact EM Shield Amplifier\nMedium F-S9 Regolith Compact Shield Extender\nMedium Shield Booster II\n\n200mm AutoCannon II\n200mm AutoCannon II\nSmall Breacher Pod Launcher\nRocket Launcher II\nRocket Launcher II\nCovert Ops Cloaking Device II\n\n\n\n\nWarrior II x5\nCaldari Navy Hornet x5\n\nSCARAB Breacher Pod S x537\nBarrage S x3000\nHail S x3416\nNova Rage Rocket x3162\nMjolnir Rage Rocket x3000";
+                    var tholosLines = blast.Select(l => l.Replace("Light Entropic Disintegrator II", "200mm AutoCannon II")).ToList();
+                    for (int i = 0; i < 4; i++)
+                        tholosLines.Add("[ 2026.11.28 08:00:" + (11 + i * 5).ToString("00", CultureInfo.InvariantCulture) + " ] (combat) <color=0xff00ffff><b>55</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-H[TICK](Hecate)</b><font size=10><color=0x77ffffff> - Rocket Launcher II - Hits");
+                    tholosLines.Sort(StringComparer.Ordinal);
+                    f.DemoPvp(tholos); f.pvpPilot = null; PvpFightLines = false; bool keepDb = PvpDronesBar;
+                    PvpDronesBar = true; f.DemoPvpLines("Pilot-K", tholosLines); atDay(11, 28, "08:00:33"); podSave("dps_pvp_tholos.png"); TestCompact(f, true); podSave("dps_pvp_tholos_mini.png"); atDay(11, 28, "08:00:40"); podSave("dps_pvp_tholos_some_stopped_mini.png"); TestCompact(f, false); atDay(11, 28, "08:00:33");
+                    PvpDronesBar = false; podSave("dps_pvp_tholos_dronesbar_off.png"); atDay(11, 28, "08:00:40"); podSave("dps_pvp_tholos_some_stopped.png"); atDay(11, 28, "08:00:44"); podSave("dps_pvp_tholos_all_stopped.png"); atDay(11, 28, "08:01:05"); bool keepRecap = PvpFightRecap; PvpFightRecap = false; podSave("dps_pvp_tholos_idle30.png"); TestCompact(f, true); podSave("dps_pvp_tholos_idle30_mini.png"); TestCompact(f, false); PvpFightRecap = keepRecap;
+                    // missiles: the log names the charge; two charges of one launcher are one row (owner, 28.11.2026)
+                    var ham = new List<string>();
+                    for (int i = 0; i < 6; i++)
+                        ham.Add("[ 2026.11.28 08:00:" + (10 + i * 4).ToString("00", CultureInfo.InvariantCulture) + " ] (combat) <color=0xff00ffff><b>" + (300 + i * 10) + "</b> <color=0x77ffffff><font size=10>to</font> <b><color=0xffffffff>Pilot-H[TICK](Hecate)</b><font size=10><color=0x77ffffff> - " + (i < 3 ? "Mjolnir" : "Nova") + " Rage Heavy Assault Missile - Hits");
+                    f.DemoPvp("[Caracal, HAM demo]\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II"); f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-K", ham); atDay(11, 28, "08:00:33"); podSave("dps_pvp_ham_fit.png");
+                    f.DemoPvp(""); f.DemoPvpLines("Pilot-K", ham); atDay(11, 28, "08:00:33"); podSave("dps_pvp_ham_nofit.png");
+                    // DPS by weapon cycles (owner, 28.11.2026): the owner's Sacrilege on a Phoenix Navy Issue (res\pvp_demo6.log,
+                    // names replaced), a 5 HAM group every ~3 s: the DPS line each second, and the HAM group's own rate
+                    var phx = readLog("TheNorns.pvp_demo6.log");
+                    f.DemoPvp("[Sacrilege, demo]\nMedium Armor Repairer II\nMedium Armor Repairer II\nReactive Armor Hardener\nAssault Damage Control II\nShadow Serpentis Multispectrum Energized Membrane\n\nWarp Scrambler II\nRepublic Fleet Large Cap Battery\nStasis Webifier II\n10MN Monopropellant Enduring Afterburner\n\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II\nHeavy Assault Missile Launcher II\nMedium Energy Neutralizer II\n\nMedium Auxiliary Nano Pump I\nMedium Bay Loading Accelerator II");
+                    f.DemoPvpLogs = new List<string> { "Pilot-S" }; f.pvpPilot = null;
+                    f.DemoPvpLines("Pilot-S", phx);
+                    var rates = new System.Text.StringBuilder("time      DPS line   HAM group   drones\r\n");
+                    for (int sec = 0; sec <= 60; sec++)
+                    {
+                        var at2 = new DateTime(2026, 11, 28, 19, 14, 0, DateTimeKind.Utc).AddSeconds(sec);
+                        bool act; double cyc;
+                        double hamR = PvpFight.RateOf(f.pvpFight.Events.Where(e => e.Out && (e.Weapon ?? "").Contains("Heavy Assault Missile")), at2, out act, out cyc);
+                        double drn = PvpFight.RateOf(f.pvpFight.Events.Where(e => e.Out && (e.Weapon ?? "").Contains("Acolyte")), at2, out act, out cyc);
+                        rates.AppendLine(at2.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + string.Format(CultureInfo.InvariantCulture, "  {0,8:0}   {1,8:0}   {2,6:0}", f.pvpFight.OutDps(at2), hamR, drn));
+                    }
+                    File.WriteAllText(Path.Combine(dir, "dps_pvp_phoenix_rates.txt"), rates.ToString());
+                    // raw damage from the fit (PvpDamage, skills at V) and what the log gives: Applied per row, the target's resists
+                    {
+                        var ic = CultureInfo.InvariantCulture;
+                        var raw = new System.Text.StringBuilder();
+                        PilotSkills psNow = null;
+                        Action<string, string> rawOf = (fitText, w) =>
+                        {
+                            var rw = PvpDamage.For(fitText, w, psNow);
+                            raw.AppendLine(rw == null ? "  " + w + ": no raw" : string.Format(ic, "  {0} -> {1} x{2}: alpha {3:0.0} [{4}] cycle {5:0.000} s, DPS {6:0.0}{7}",
+                                w, rw.Name, rw.Count, rw.AlphaSum, string.Join(" ", rw.Alpha.Select(v => v.ToString("0.0", ic))), rw.Cycle, rw.Dps, rw.Spool ? " (full spool)" : ""));
+                        };
+                        string fit = DpsForm.PvpFitText;
+                        raw.AppendLine("Sacrilege (the owner's fit, client: 538 DPS, volley 1600, 2.97 s with the owner's skills)");
+                        foreach (var w in new[] { "Mjolnir Rage Heavy Assault Missile", "Scourge Rage Heavy Assault Missile", "Imperial Navy Acolyte", "Mosquito EV-600-I", "Medium Energy Neutralizer II" }) rawOf(fit, w);
+                        // a fixture of the owner's likely skills (pvp39: client 2.97 s): Rapid Launch IV, Heavy Assault Missile
+                        // Specialization IV, the rest at V; then with a 'Snapshot' HAM implant. From the DB's skill list, no network
+                        {
+                            var dbAll = PvpDb.Get();
+                            var lv = (dbAll["skillmods"] as Dictionary<string, object>).ToDictionary(kv => int.Parse(kv.Key, ic), kv => 5);
+                            Func<string, int> idOf = nm => int.Parse((dbAll["skillmods"] as Dictionary<string, object>).First(kv => Convert.ToString((kv.Value as Dictionary<string, object>)["n"]) == nm).Key, ic);
+                            lv[idOf("Rapid Launch")] = 4; lv[idOf("Heavy Assault Missile Specialization")] = 4;
+                            foreach (var kv in (dbAll["ships"] as Dictionary<string, object>).Values.OfType<Dictionary<string, object>>().Where(sh => Convert.ToString(sh["n"]) == "Sacrilege"))
+                                foreach (var b in ((object[])kv["dmgBonus"]).OfType<Dictionary<string, object>>()) lv[Convert.ToInt32(b["sk"], ic)] = 5;
+                            psNow = new PilotSkills { Levels = lv };
+                            raw.AppendLine(" fixture: Rapid Launch IV, Heavy Assault Missile Specialization IV, the rest V");
+                            rawOf(fit, "Mjolnir Rage Heavy Assault Missile");
+                            var imps = dbAll["implants"] as Dictionary<string, object>;
+                            var snap = imps.FirstOrDefault(kv => Convert.ToString((kv.Value as Dictionary<string, object>)["n"]).StartsWith("Zainou 'Snapshot' Heavy Assault Missiles", StringComparison.Ordinal));
+                            if (snap.Key != null)
+                            {
+                                psNow.Implants.Add(int.Parse(snap.Key, ic));
+                                raw.AppendLine(" + implant " + (snap.Value as Dictionary<string, object>)["n"]);
+                                rawOf(fit, "Mjolnir Rage Heavy Assault Missile");
+                            }
+                            psNow = null;
+                        }
+                        foreach (var a in f.pvpFight.AppliedBy(fit).Values)
+                            raw.AppendLine(string.Format(ic, "  applied {0}: K {1}, log {2:0}, raw {3:0}, {4:0.0} %", a.Name, a.K, a.Log, a.RawSum, a.Pct * 100));
+                        int[] n; var tr = f.pvpFight.TargetResist(fit, "Phoenix Navy Issue", out n);
+                        raw.AppendLine("  Phoenix Navy Issue resists from the log: " + string.Join(" ", Enumerable.Range(0, 4).Select(k => (double.IsNaN(tr[k]) ? "-" : tr[k].ToString("0.0", ic)) + " (" + n[k] + ")")));
+                        // other ships, other weapons: the same code, the DB's classes and traits
+                        var others = new[]
+                        {
+                            "[Vexor Navy Issue, t]\nDrone Damage Amplifier II\nDrone Damage Amplifier II\nMagnetic Field Stabilizer II\n\nHeavy Neutron Blaster II, Void M\nHeavy Neutron Blaster II, Void M\nHeavy Neutron Blaster II, Void M\nHeavy Neutron Blaster II, Void M\n\nHammerhead II x5|Heavy Neutron Blaster II|Hammerhead II|Ogre II",
+                            "[Kikimora, t]\nEntropic Radiation Sink II\n\nLight Entropic Disintegrator II, Occult S|Light Entropic Disintegrator II",
+                            "[Talos Navy Issue, t]\nMagnetic Field Stabilizer II\nMagnetic Field Stabilizer II\n\nNeutron Blaster Cannon II, Void L\nNeutron Blaster Cannon II, Void L\nNeutron Blaster Cannon II, Void L\nNeutron Blaster Cannon II, Void L\nNeutron Blaster Cannon II, Void L|Neutron Blaster Cannon II",
+                            "[Caracal, t]\nBallistic Control System II\nBallistic Control System II\n\nRapid Light Missile Launcher II\nRapid Light Missile Launcher II\nRapid Light Missile Launcher II\nRapid Light Missile Launcher II\nRapid Light Missile Launcher II|Scourge Fury Light Missile|Caldari Navy Scourge Light Missile",
+                            "[Ishtar, t]\nDrone Damage Amplifier II\nDrone Damage Amplifier II\nDrone Damage Amplifier II|Garde II|Ogre II|Hobgoblin II",
+                            "[Hurricane, t]\nGyrostabilizer II\nGyrostabilizer II\n\n425mm AutoCannon II, Republic Fleet EMP M\n425mm AutoCannon II, Republic Fleet EMP M\n425mm AutoCannon II, Republic Fleet EMP M|425mm AutoCannon II",
+                            "[Gila, t]\nBallistic Control System II\n\nRapid Light Missile Launcher II\nRapid Light Missile Launcher II|Scourge Light Missile|Inferno Light Missile|Vespa II",
+                            "[Rifter, t]\n200mm AutoCannon II|200mm AutoCannon II",
+                        };
+                        foreach (var o2 in others)
+                        {
+                            var parts = o2.Split('|');
+                            raw.AppendLine(parts[0].Substring(1, parts[0].IndexOf(',') - 1));
+                            foreach (var w in parts.Skip(1)) rawOf(parts[0], w);
+                        }
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_raw.txt"), raw.ToString());
+                    }
+                    atDay(11, 28, "19:14:30"); podSave("dps_pvp_phoenix.png");
+                    atDay(11, 28, "19:26:20"); pvpSave("dps_pvp_phoenix_recap.png");
+                    // the recap's tips (owner, 29.11.2026): each tip area outlined and numbered, the texts beside it
+                    using (var bm = f.Draw())
+                    using (var gg = Graphics.FromImage(bm))
+                    {
+                        var tipList = new System.Text.StringBuilder();
+                        int tn = 1;
+                        var tfnt = new Font("Segoe UI", 9f, FontStyle.Bold);
+                        foreach (var sp in f.spots.Where(x => x.Item1.StartsWith("tip:") || x.Item1.StartsWith("pvp:recap:")).ToList())
+                        {
+                            var tr2 = sp.Item2;
+                            using (var pen = new Pen(Color.FromArgb(200, 0, 220, 255), 1f)) gg.DrawRectangle(pen, tr2.X, tr2.Y, tr2.Width, tr2.Height);
+                            using (var bb = new SolidBrush(Color.FromArgb(230, 0, 220, 255))) gg.DrawString(tn.ToString(CultureInfo.InvariantCulture), tfnt, bb, tr2.X + 1, tr2.Y);
+                            tipList.AppendLine(tn + " (" + sp.Item1 + ")" + Environment.NewLine + (f.PvpTip(sp.Item1) ?? "-").Replace("\n", Environment.NewLine) + Environment.NewLine);
+                            tn++;
+                        }
+                        bm.Save(Path.Combine(dir, "dps_pvp_recap_tips.png"), System.Drawing.Imaging.ImageFormat.Png);
+                        File.WriteAllText(Path.Combine(dir, "dps_pvp_recap_tips.txt"), tipList.ToString());
+                    }                    f.DemoPvpLines("Pilot-K", new string[0]); atDay(11, 28, "07:59:00"); podSave("dps_pvp_tholos_noshots.png"); TestCompact(f, true); podSave("dps_pvp_tholos_noshots_mini.png"); TestCompact(f, false);
+                    PvpDronesBar = keepDb; PvpFightLines = keepLines;
+                    // MY SHIP = the capacitor (owner, 28.11.2026), the pattern of the owner's Tholos fight 28.11 14:09-14:11 (names
+                    // replaced): a Gnosis neuts 28 GJ / 6 s and 91 GJ / 12 s, points; the shield booster fails at 48,8 GJ; then a
+                    // neut takes 61 of 91, 3 of 28
+                    Func<int, string, string, string, string> neutLine = (sec, gj, who, mod) => "[ 2026.11.28 14:" + (9 + sec / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (sec % 60).ToString("00", CultureInfo.InvariantCulture)
+                        + " ] (combat) <color=0xffe57f7f><b>" + gj + " GJ</b><color=0x77ffffff><font size=10> energy neutralized </font><b><color=0xffffffff>" + who + "</b><color=0x77ffffff><font size=10> - " + mod + "</font>";
+                    var capLines = new List<string>();
+                    for (int sec = 47; sec <= 92; sec += 6) capLines.Add(neutLine(sec, "28", "Pilot-G &lt;TICK&gt;(Gnosis)", "Small Gremlin Compact Energy Neutralizer"));
+                    for (int sec = 57; sec <= 81; sec += 12) capLines.Add(neutLine(sec, "91", "Pilot-G &lt;TICK&gt;(Gnosis)", "Medium Infectious Scoped Energy Neutralizer"));
+                    capLines.Add("[ 2026.11.28 14:10:08 ] (combat) <color=0xffffffff><b>Warp disruption attempt</b> <color=0x77ffffff><font size=10>from</font> <color=0xffffffff><b>Pilot-G &lt;TICK&gt;(Gnosis)</b> <color=0x77ffffff><font size=10>to <b><color=0xffffffff></font>you!");
+                    capLines.Add("[ 2026.11.28 14:10:32 ] (notify) Medium Shield Booster II requires 54,0 units of charge. The capacitor has only 48,8 units.");
+                    capLines.Add(neutLine(93, "61", "Pilot-G &lt;TICK&gt;(Gnosis)", "Medium Infectious Scoped Energy Neutralizer"));
+                    capLines.Add(neutLine(95, "3", "Pilot-G &lt;TICK&gt;(Gnosis)", "Small Gremlin Compact Energy Neutralizer"));
+                    capLines.Sort(StringComparer.Ordinal);
+                    f.DemoPvp(tholos); f.pvpPilot = null; f.DemoPvpLogs = new List<string> { "Pilot-K" };
+                    f.DemoPvpLines("Pilot-K", new string[0]); atDay(11, 28, "14:09:40"); podSave("dps_pvp_cap_idle.png");
+                    f.DemoPvpLines("Pilot-K", capLines.Where(l => string.CompareOrdinal(l, "[ 2026.11.28 14:10:20") < 0)); atDay(11, 28, "14:10:20"); podSave("dps_pvp_cap_holds.png");
+                    var gang2 = capLines.Where(l => string.CompareOrdinal(l, "[ 2026.11.28 14:10:20") < 0).ToList();
+                    for (int sec = 62; sec <= 80; sec += 6) gang2.Add(neutLine(sec, "45", "Pilot-B &lt;TICK&gt;(Rifter)", "Small Energy Neutralizer II"));
+                    gang2.Sort(StringComparer.Ordinal);
+                    f.DemoPvpLines("Pilot-K", gang2); atDay(11, 28, "14:10:20"); podSave("dps_pvp_cap_over.png");
+                    f.DemoPvpLines("Pilot-K", capLines.Where(l => string.CompareOrdinal(l, "[ 2026.11.28 14:10:33") < 0)); atDay(11, 28, "14:10:32"); podSave("dps_pvp_cap_empty.png");
+                    TestCompact(f, true); pvpSave("dps_pvp_cap_empty_mini.png"); TestCompact(f, false);
+                    f.DemoPvpLines("Pilot-K", capLines); atDay(11, 28, "14:10:44"); podSave("dps_pvp_cap_dry.png");
+                    f.DemoPvp(""); f.pvpPilot = null; f.DemoPvpLines("Pilot-K", capLines.Where(l => string.CompareOrdinal(l, "[ 2026.11.28 14:10:20") < 0)); atDay(11, 28, "14:10:20"); podSave("dps_pvp_cap_nofit.png");
+                    // mini pods (owner, 28.11.2026): the pilots beside a pod; point by 2 pilots, 3 neuts of 2 pilots, 1 nos
+                    var many = new List<Tuple<string, int, int>> { Tuple.Create("point", 2, 2), Tuple.Create("neut", 3, 2), Tuple.Create("nos", 1, 1) };
+                    foreach (var side in new[] { "left", "right", "top" })
+                    {
+                        PvpPodSide = side; f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                        f.DemoPods = many; using (var bm = f.DrawWithPods()) bm.Save(Path.Combine(dir, "dps_pvp_minipods_" + side + ".png"), ImageFormat.Png); f.DemoPods = null;
+                    }
+                    PvpPodSide = "left";
+                    PvpDronesBar = keepDronesBar; PvpFightRecap = keepRecapCard; PvpPodSide = keepPodSide; PvpMyShip = keepMyShip;
                     f.DemoPvpLogs = null; f.pvpPilot = null; f.pvpFight.Clear(); f.DemoNow = keepNow;
                     f.DemoPvp(keepFit); Pvp = keepPvp; Competition = keepComp; PvpTankLayer = keepLayer; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                 }

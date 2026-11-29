@@ -69,7 +69,7 @@ namespace TheNorns
             new System.Threading.Thread(() => load()) { IsBackground = true }.Start();
         }
 
-        static readonly string[] Tables = { "ships", "weapons", "drones", "ewar", "reps", "charges", "tank" };
+        static readonly string[] Tables = { "ships", "weapons", "drones", "ewar", "reps", "charges", "tank", "dmgmods" };
 
         // the record of a name (any client language): its table and its fields, or null
         public static Dictionary<string, object> Find(string name, out string table)
@@ -88,6 +88,24 @@ namespace TheNorns
                 if (tab != null && tab.TryGetValue(key, out rec)) { table = t; return rec as Dictionary<string, object>; }
             }
             return null;
+        }
+
+        // a name's typeID (any client language), 0: unknown
+        public static int IdOf(string name)
+        {
+            var d = Get();
+            object id;
+            if (d == null || string.IsNullOrEmpty(name) || !(d["names"] as Dictionary<string, object>).TryGetValue(name.Trim(), out id)) return 0;
+            return Convert.ToInt32(id, CultureInfo.InvariantCulture);
+        }
+        // a ship's English name by its typeID, null: not in the database
+        public static string NameOf(int typeId)
+        {
+            var d = Get();
+            object rec;
+            var ships = d == null ? null : d["ships"] as Dictionary<string, object>;
+            if (ships == null || !ships.TryGetValue(typeId.ToString(CultureInfo.InvariantCulture), out rec)) return null;
+            return Convert.ToString((rec as Dictionary<string, object>)["n"]);
         }
 
         public static double Num(Dictionary<string, object> rec, string key, double fallback = 0)
@@ -136,6 +154,7 @@ namespace TheNorns
         public readonly List<string> Notes = new List<string>();
         public readonly List<string> Offline = new List<string>();   // fitted /OFFLINE: not counted
         public bool T3;                                               // a T3 subsystem in the fit: not counted
+        public double CapMax, CapTauMs;                               // capacitor: capacity (GJ) and recharge time (ms), skills at V
     }
 
     static class PvpFit
@@ -202,6 +221,10 @@ namespace TheNorns
             var penal = new List<double>[3, 4];
             for (int l = 0; l < 3; l++) for (int t = 0; t < 4; t++) penal[l, t] = new List<double>();
             double shAdd = 0, arAdd = 0, shMul = 1, arMul = 1, huRig = 1;
+            // the capacitor (owner, 28.11.2026: MY SHIP shows it): batteries add GJ, then multipliers; none of these is
+            // stacking penalized (SDE: stackable). Skills at V: Capacitor Management +25 % capacity, Capacitor Systems
+            // Operation -25 % recharge time
+            double capAdd = 0, capMul = 1, rechMul = 1;
             var huMul = new List<double>();
 
             foreach (var line in fit.Lines)
@@ -251,6 +274,9 @@ namespace TheNorns
                     if (shp != 0) { shMul *= 1 + shp / 100.0; used = true; }
                     if (ahp != 0) { arMul *= 1 + ahp / 100.0; used = true; }
                     if (hhp != 0) { huRig *= 1 + hhp / 100.0; used = true; }
+                    double cb = PvpDb.Num(mods, "capacitorBonus"), cm = PvpDb.Num(mods, "capacitorCapacityMultiplier", 1), rm = PvpDb.Num(mods, "capacitorRechargeRateMultiplier", 1);
+                    double cpct = PvpDb.Num(mods, "capacitorCapacityBonus"), rpct = PvpDb.Num(mods, "capRechargeBonus");
+                    capAdd += cb; capMul *= cm * (1 + cpct / 100.0); rechMul *= rm * (1 + rpct / 100.0);
                     if (used) res.Used.Add(line.Name);
                 }
             }
@@ -273,6 +299,9 @@ namespace TheNorns
                 res.Ehp[l] = res.Hp[l] / r[l].Average();
                 res.EhpTotal += res.Ehp[l];
             }
+            var shipCap = ship.ContainsKey("capBonus") ? ship["capBonus"] as Dictionary<string, object> : null;
+            res.CapMax = (PvpDb.Num(ship, "cap") + capAdd) * capMul * 1.25 * (1 + (shipCap != null ? PvpDb.Num(shipCap, "cap") : 0) / 100.0);
+            res.CapTauMs = PvpDb.Num(ship, "rech") * rechMul * 0.75 * (1 + (shipCap != null ? PvpDb.Num(shipCap, "rech") : 0) / 100.0);
             if (fit.Lines.Any(x => { string tb; var rc = PvpDb.Find(x.Name, out tb); return rc == null && x.Name.Contains("Subsystem"); }))
             { res.Notes.Add("T3 subsystems are not counted"); res.T3 = true; }
             return res;

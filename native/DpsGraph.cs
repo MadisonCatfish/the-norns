@@ -22,10 +22,21 @@ using System.Windows.Forms;
 
 namespace TheNorns
 {
+    // PvP mode (PvpHud.cs): a line that is not a hit. Kind: scram, point, neut, nos, rep, cap, capempty, drones_back.
+    // Dir: 1 on me, -1 mine, 0 one fleet member on another or unknown (a neut line without its colour)
+    class PvpEvent
+    {
+        public DateTime T;
+        public string Pilot, Kind, Other, Module, Layer;
+        public int Dir;
+        public double Amount;
+    }
+
     class DmgEvent
     {
         public DateTime T;          // UTC (the log's EVE time)
         public string Pilot, Other, Quality, Weapon;
+        public string MissWeapon;   // a miss line's weapon ("... misses X completely - 425mm AutoCannon II"): PvP mode only
         public bool Out;            // true: the pilot's damage on a target; false: damage taken
         public double Amount;
         public int Kind { get { return GameLogParser.KindOf(Quality); } }   // 0 good, 1 glancing, 2 miss
@@ -141,8 +152,9 @@ namespace TheNorns
                     return new DmgEvent { T = t, Pilot = pilot, Out = m.Groups[2].Value == "to", Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
                                           Other = other, Quality = parts[parts.Length - 1].Trim(), Weapon = weapon };
                 }
-                if ((m = MissOut.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = true, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses" };
-                if ((m = MissIn.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = false, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses" };
+                if ((m = MissOut.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = true, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses", MissWeapon = AfterDash(text) };
+                if ((m = MissIn.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = false, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses", MissWeapon = AfterDash(text) };
+                return PvpLine(t, pilot, text, h.Groups[3].Value);
             }
             else if (channel == "bounty")
             {
@@ -168,8 +180,60 @@ namespace TheNorns
                 {
                     return new WarpFollowEvent { T = t, Pilot = pilot, Leader = wm.Groups[1].Value.Trim() };
                 }
+                var cm = CapShort.Match(text);
+                if (cm.Success) return new PvpEvent { T = t, Pilot = pilot, Kind = "capempty", Dir = 1, Module = cm.Groups[1].Value.Trim(), Amount = LocalNumber(cm.Groups[3].Value) };
+                if (DronesBack.IsMatch(text)) return new PvpEvent { T = t, Pilot = pilot, Kind = "drones_back", Dir = -1 };
+                // an enemy lands on grid: its warp in stops my lock (owner's Nightmare fight, 28.11.2026); the recap's "Enemy lands"
+                var lm = Lands.Match(text);
+                if (lm.Success) return new PvpEvent { T = t, Pilot = pilot, Kind = "lands", Dir = 1, Other = lm.Groups[2].Value.Trim() + "(" + lm.Groups[1].Value.Trim() + ")" };
             }
-            return null;   // neutralizer, repairs, warp scrambles, ... - not damage or tracked event
+            return null;   // anything else - not damage or a tracked event
+        }
+
+        // PvP mode (PvpHud.cs): tackle, neut, nos, remote reps and capacitor; formats from the owner's logs (27.11 and
+        // 28.11.2026, report 5.4 / 5.5). Neut lines read the same both ways: only the colour tells (0xffe57f7f on me,
+        // 0xff7fffff mine)
+        static readonly Regex Neut = new Regex(@"^(\d+) GJ energy neutralized (.+?) - (.+)$");
+        static readonly Regex Nos = new Regex(@"^([+-])(\d+) GJ energy drained (from|to) (.+?) - (.+)$");
+        static readonly Regex RemoteRep = new Regex(@"^(\d+) remote (armor|shield|hull|structure) (?:repaired|boosted) (by|to) (.+?) - (.+)$");
+        static readonly Regex RemoteCap = new Regex(@"^(\d+) remote capacitor transmitted (by|to) (.+?) - (.+)$");
+        static readonly Regex Tackle = new Regex(@"^Warp (scramble|disruption) attempt from (.+?) to (.+?)!?$");
+        static readonly Regex CapShort = new Regex(@"^(.+?) requires ([\d\s .,]+) units of charge\. The capacitor has only ([\d\s .,]+) units");
+        static readonly Regex DronesBack = new Regex(@"^All drones returning to drone bay", RegexOptions.IgnoreCase);
+        static readonly Regex Lands = new Regex(@"^Interference from (.+?) - (.+?)'s warp prevents your sensors");
+        static string AfterDash(string text) { int i = text.LastIndexOf(" - ", StringComparison.Ordinal); return i > 0 ? text.Substring(i + 3).Trim() : null; }
+        static PvpEvent PvpLine(DateTime t, string pilot, string text, string raw)
+        {
+            text = System.Net.WebUtility.HtmlDecode(text);   // "Pilot &lt;TICK&gt;(Ship)" -> "Pilot <TICK>(Ship)"
+            Match m;
+            if ((m = Neut.Match(text)).Success)
+            {
+                int dir = raw.IndexOf("0xffe57f7f", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : raw.IndexOf("0xff7fffff", StringComparison.OrdinalIgnoreCase) >= 0 ? -1 : 0;
+                return new PvpEvent { T = t, Pilot = pilot, Kind = "neut", Dir = dir, Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Other = m.Groups[2].Value.Trim(), Module = m.Groups[3].Value.Trim() };
+            }
+            if ((m = Nos.Match(text)).Success)
+                return new PvpEvent { T = t, Pilot = pilot, Kind = "nos", Dir = m.Groups[3].Value == "to" ? 1 : -1, Amount = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), Other = m.Groups[4].Value.Trim(), Module = m.Groups[5].Value.Trim() };
+            if ((m = RemoteRep.Match(text)).Success)
+                return new PvpEvent { T = t, Pilot = pilot, Kind = "rep", Layer = m.Groups[2].Value, Dir = m.Groups[3].Value == "by" ? 1 : -1, Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Other = m.Groups[4].Value.Trim(), Module = m.Groups[5].Value.Trim() };
+            if ((m = RemoteCap.Match(text)).Success)
+                return new PvpEvent { T = t, Pilot = pilot, Kind = "cap", Dir = m.Groups[2].Value == "by" ? 1 : -1, Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Other = m.Groups[3].Value.Trim(), Module = m.Groups[4].Value.Trim() };
+            if ((m = Tackle.Match(text)).Success)
+            {
+                string from = m.Groups[2].Value.Trim(), to = m.Groups[3].Value.Trim();
+                string kind = m.Groups[1].Value == "scramble" ? "scram" : "point";
+                if (to.Equals("you", StringComparison.OrdinalIgnoreCase)) return new PvpEvent { T = t, Pilot = pilot, Kind = kind, Dir = 1, Other = from };
+                if (from.Equals("you", StringComparison.OrdinalIgnoreCase)) return new PvpEvent { T = t, Pilot = pilot, Kind = kind, Dir = -1, Other = to };
+                return new PvpEvent { T = t, Pilot = pilot, Kind = kind, Dir = 0, Other = from, Module = to };   // one fleet member on another
+            }
+            return null;
+        }
+        // a number as the client writes it in its language: "40,0", "1 578,5", "1,578.5", "86.0"
+        public static double LocalNumber(string s)
+        {
+            s = (s ?? "").Replace(" ", "").Replace(" ", "").Trim();
+            int c = s.LastIndexOf(','), d = s.LastIndexOf('.');
+            if (c > d) s = s.Replace(".", "").Replace(',', '.'); else s = s.Replace(",", "");
+            double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
         }
 
         public static DmgEvent Parse(string line, string pilot)
@@ -245,9 +309,11 @@ namespace TheNorns
             AutoDiscover = autoDiscover || this.pilots.Count == 0;
         }
 
+        public readonly List<PvpEvent> PvpOut = new List<PvpEvent>();   // the last poll's PvP lines (PvpHud.cs)
         public List<DmgEvent> Poll(DpsStats stats = null)
         {
             var res = new List<DmgEvent>();
+            PvpOut.Clear();
             var fleet = new List<Tuple<DateTime, int, object, string>>();   // (time, 0 bounty / 1 warp, event, pilot)
             if (DateTime.UtcNow >= nextScan && (AutoDiscover || fileOf.Count < pilots.Count)) { nextScan = DateTime.UtcNow.AddSeconds(Tune.LogRescanS.V); Scan(); }
             if (stats != null)
@@ -281,6 +347,8 @@ namespace TheNorns
                             var obj = GameLogParser.ParseLine(lines[i].TrimEnd('\r'), kv.Key);
                 if (Tune.Enabled) Inspect.Line(kv.Key, lines[i].TrimEnd('\r'), obj);   // the Tuning window's inspector
                             var e = obj as DmgEvent;
+                            var pe = obj as PvpEvent;
+                            if (pe != null) PvpOut.Add(pe);   // PvP mode only; the lines below see it as before (no damage)
                             if (e != null)
                             {
                                 res.Add(e);
@@ -321,11 +389,14 @@ namespace TheNorns
         {
             try
             {
+                // the characters of the running clients: a client that wrote no log line for a long time (docked, idle) still
+                // has its log; it is taken however old (owner, 28.11.2026: stelsing's log, 58 min quiet, was not in the list)
+                var running = new List<string>();
                 if (AutoDiscover)
                 {
                     try
                     {
-                        var running = Eve.FindWindows("EVE - ").Select(w => w.Character).Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase);
+                        running = Eve.FindWindows("EVE - ").Select(w => w.Character).Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                         foreach (var p in running)
                             if (!pilots.Contains(p, StringComparer.OrdinalIgnoreCase))
                                 pilots.Add(p);
@@ -333,14 +404,19 @@ namespace TheNorns
                     catch { }
                 }
                 if (!Directory.Exists(Dir)) { Status = L.T("no combat log folder"); return; }
+                var fresh = since.AddMinutes(-Tune.LogRecentMin.V);
+                bool quietClient = running.Any(r => !fileOf.ContainsKey(r));
                 var files = new DirectoryInfo(Dir).GetFiles("*.txt")
-                    .Where(x => x.LastWriteTimeUtc >= since.AddMinutes(-Tune.LogRecentMin.V))
+                    .Where(x => x.LastWriteTimeUtc >= fresh || (quietClient && x.LastWriteTimeUtc >= since.AddHours(-24)))
                     .OrderByDescending(x => x.LastWriteTimeUtc);
                 foreach (var f in files)
                 {
                     if (notOurs.Contains(f.FullName) || fileOf.ContainsValue(f.FullName)) continue;
+                    bool old = f.LastWriteTimeUtc < fresh;
                     var who = Listener(f.FullName);
                     if (string.IsNullOrEmpty(who)) continue;
+                    // an old file: only a running client's, read from its end (its old lines are not this session's)
+                    if (old && !running.Contains(who, StringComparer.OrdinalIgnoreCase)) continue;
                     var pilot = pilots.FirstOrDefault(p => string.Equals(p, who, StringComparison.OrdinalIgnoreCase));
                     if (pilot == null && AutoDiscover)
                     {
@@ -349,7 +425,7 @@ namespace TheNorns
                     }
                     if (pilot == null) { notOurs.Add(f.FullName); continue; }
                     if (fileOf.ContainsKey(pilot)) continue;   // an older file of the same pilot
-                    fileOf[pilot] = f.FullName; pos[f.FullName] = Math.Max(0, f.Length - Tune.LogNewFileKb.I * 1024L);
+                    fileOf[pilot] = f.FullName; pos[f.FullName] = old ? f.Length : Math.Max(0, f.Length - Tune.LogNewFileKb.I * 1024L);
                 }
                 Status = fileOf.Count == 0 ? L.T("waiting for the combat log") :
                          AutoDiscover ? L.F("{0} pilots", fileOf.Count) :
@@ -889,6 +965,9 @@ namespace TheNorns
         public const string Folder = "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z";
         public const string Search = "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
         public const string Download = "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z";
+        // the fight recap's keys (Material Icons: content_copy, photo_camera; the lens drawn with curves, the paths have no arcs)
+        public const string ContentCopy = "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z";
+        public const string PhotoCamera = "M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zM12 8.8c1.77 0 3.2 1.43 3.2 3.2s-1.43 3.2-3.2 3.2-3.2-1.43-3.2-3.2 1.43-3.2 3.2-3.2z";
         public const string Play = "M8 5v14l11-7z";
         public const string PushPin = "M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z";
         public const string DragIndicator = "M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z";
@@ -908,6 +987,7 @@ namespace TheNorns
         public const string Share = "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z";
         public const string Close = "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z";
         // Modes -> PvP: show the fit's text (owner, 28.11.2026; Material Icons open_in_full)
+        public const string Person = "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z";   // Material Icons: person
         public const string OpenInFull = "M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z";
         // the body's keys (Material Icons: remove, unfold_less, unfold_more)
         public const string Remove = "M19 13H5v-2h14v2z";

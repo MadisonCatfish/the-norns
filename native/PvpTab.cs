@@ -1,7 +1,8 @@
 // PvpTab.cs - Settings -> Modes -> PvP (owner, 28.11.2026: PvP is the third mode on the Modes page, not a tab of its
 // own; Figma "The Norn", section 10, row "Settings · Modes · PvP"). Modes.cs draws this under the lamps when PvP is
 // the mode.
-// The player's own ship comes from a fit pasted here (EFT text, as the game's Fitting window exports it), not from ESI.
+// The player's own ship comes from a fit pasted here (EFT text, as the game's Fitting window exports it). Skills and
+// implants for the raw damage come from ESI (Esi.cs) when the character logged in under SKILLS; else all skills at V.
 // The text is kept in config.json "app": "pvp_fit"; its resists and HP come from PvpFit.cs (pvp_db.json), worked out
 // off the UI thread (the database is 1.7 MB of JSON). The two HUD switches below it: the drones bar (off by default)
 // and the fight recap card after a fight (on). Input is a paste only: the Paste key, a click on the field, or Ctrl+V
@@ -21,6 +22,10 @@ namespace TheNorns
         public static string PvpFitText = Convert.ToString(AppSetting("pvp_fit") ?? "");
         public static bool PvpDronesBar = AppSetting("pvp_drones_bar") is bool && (bool)AppSetting("pvp_drones_bar");
         public static bool PvpFightRecap = !(AppSetting("pvp_fight_recap") is bool) || (bool)AppSetting("pvp_fight_recap");
+        // the MY SHIP block (the fit's resists against the types hitting me) on the PvP screen; on by default (owner, 28.11.2026: optional)
+        public static bool PvpMyShip = !(AppSetting("pvp_my_ship") is bool) || (bool)AppSetting("pvp_my_ship");
+        // the fight's lines under it: DPS in / out, capacitor, reps, spool-up; on by default (owner, 28.11.2026: optional too)
+        public static bool PvpFightLines = !(AppSetting("pvp_fight_lines") is bool) || (bool)AppSetting("pvp_fight_lines");
 
         // the result of the text pvpFor (null: none yet); pvpBusy = the text being worked out now
         string pvpFor, pvpBusy, pvpErr, pvpPasteErr;
@@ -37,7 +42,12 @@ namespace TheNorns
             else if (id == "pvp:unfold") pvpOpen = !pvpOpen;
             else if (id == "pvp:clear") { PvpFitText = ""; pvpPasteErr = null; pvpOpen = false; SaveApp("pvp_fit", ""); PvpTankLayer = -1; SaveApp("pvp_tank_layer", -1); }
             else if (id == "pvp:drones") { PvpDronesBar = !PvpDronesBar; SaveApp("pvp_drones_bar", PvpDronesBar); }
+            else if (id == "pvp:myship") { PvpMyShip = !PvpMyShip; SaveApp("pvp_my_ship", PvpMyShip); }
+            else if (id == "pvp:lines") { PvpFightLines = !PvpFightLines; SaveApp("pvp_fight_lines", PvpFightLines); }
             else if (id == "pvp:recap") { PvpFightRecap = !PvpFightRecap; SaveApp("pvp_fight_recap", PvpFightRecap); }
+            else if (id == "pvp:esi:login") { if (Esi.LoginState == "wait") Esi.CancelLogin(); else Esi.Login(); }
+            else if (id == "pvp:esi:refresh") Esi.RefreshAll();
+            else if (id.StartsWith("pvp:esi:remove:")) Esi.Remove(long.Parse(id.Substring(15), CultureInfo.InvariantCulture));
             return true;
         }
 
@@ -150,14 +160,40 @@ namespace TheNorns
             }
             else y = PaintPvpRead(g, c, y, kw, kh);
 
+            y = PaintPvpSkills(g, c, y, kh);
+
             // the HUD's switches
             var ht = L.T("HUD");
             Glow(g, ht, TitleFont(ht, U(7.2f)), Muted, c.Left, y);
             y += U(11);
+            LampRow(g, c, y, "pvp:myship", PvpMyShip, L.T("My ship: capacitor"));
+            y += RowStep;
+            LampRow(g, c, y, "pvp:lines", PvpFightLines, L.T("DPS, capacitor, reps, spool"));
+            y += RowStep;
             LampRow(g, c, y, "pvp:drones", PvpDronesBar, L.T("Drones bar"));
             y += RowStep;
             LampRow(g, c, y, "pvp:recap", PvpFightRecap, L.T("Fight recap after the fight"));
-            y += RowStep + U(3);
+            y += RowStep;
+            // the EWAR pods' side of the body (PvpPods.cs)
+            {
+                float ch = U(14), labelW = U(38), colW = (c.Width - labelW) / 3;
+                RowLabel(g, L.T("EWAR pods"), c.Left, y, ch);
+                var sides = new[] { L.T("Left"), L.T("Top"), L.T("Right") };
+                for (int i = 0; i < 3; i++)
+                {
+                    string id = "pvp:pods:" + PodSides[i];
+                    bool on = PvpPodSide == PodSides[i], shot = hotSpot == id;
+                    var row = new RectangleF(c.Left + labelW + i * colW, y, colW - U(3), ch);
+                    if (shot) using (var p = Round(row, 6)) using (var b = new SolidBrush(Color.FromArgb(22, BodyTheme.Ink))) g.FillPath(b, p);
+                    float d = U(5.5f), lx = row.Left + U(5), ly = row.Top + row.Height / 2;
+                    Lamp(g, lx, ly, d, on);
+                    var lf = TextFont(sides[i], U(7));
+                    using (var b = new SolidBrush(on || shot ? BodyTheme.Ink : BodyTheme.LabelDim)) g.DrawString(sides[i], lf, b, lx + d + U(5), ly - lf.GetHeight(g) / 2, StringFormat.GenericTypographic);
+                    spots.Add(Tuple.Create(id, row));
+                }
+                y += ch + U(2);
+            }
+            y += U(3);
             return PvpDim(g, c, y, L.T("Log: pick the character when PvP mode starts. One window, one log."));
         }
 
@@ -245,26 +281,17 @@ namespace TheNorns
                 using (var b = new SolidBrush(BodyTheme.Ink)) g.DrawString(hs, nf2, b, c.Right - hz.Width, y + (ch - hz.Height) / 2, StringFormat.GenericTypographic);
                 y += U(15);
             }
-            // the layer the PvP screen shows (owner, 28.11.2026: the player picks; the most EHP until then)
+            // the capacitor (owner, 28.11.2026: MY SHIP on the PvP screen shows it, the layer pick is gone): capacity,
+            // recharge time and the peak recharge, all skills V
+            if (r.CapMax > 0 && r.CapTauMs > 0)
             {
-                float ch = U(14), colW = (c.Width - labelW) / 3;
-                RowLabel(g, L.T("Main tank"), c.Left, y, ch);
-                int cur = PvpLayer(r);
-                for (int l = 0; l < 3; l++)
-                {
-                    string id = "pvp:layer:" + l.ToString(CultureInfo.InvariantCulture);
-                    bool on = l == cur, lhot = hotSpot == id;
-                    var row = new RectangleF(c.Left + labelW + l * colW, y, colW - U(3), ch);
-                    if (lhot) using (var p = Round(row, 6)) using (var b = new SolidBrush(Color.FromArgb(22, BodyTheme.Ink))) g.FillPath(b, p);
-                    float d = U(5.5f), lx = row.Left + U(5), ly = row.Top + row.Height / 2;
-                    Lamp(g, lx, ly, d, on);
-                    var name = layers[l];
-                    var lf = TextFont(name, U(7));
-                    using (var b = new SolidBrush(on || lhot ? BodyTheme.Ink : BodyTheme.LabelDim)) g.DrawString(name, lf, b, lx + d + U(5), ly - lf.GetHeight(g) / 2, StringFormat.GenericTypographic);
-                    spots.Add(Tuple.Create(id, row));
-                }
+                float ch = U(14);
+                RowLabel(g, L.T("Capacitor"), c.Left, y, ch);
+                var cs = L.F("{0} GJ · recharge {1} · peak {2} GJ/s", Grouped(r.CapMax), MinSec(TimeSpan.FromMilliseconds(r.CapTauMs)) + "." + ((int)(r.CapTauMs % 1000 / 100)).ToString(CultureInfo.InvariantCulture),
+                    (2.5 * r.CapMax / (r.CapTauMs / 1000)).ToString("0.#", CultureInfo.InvariantCulture));
+                var csf = NornsFonts.Screen(U(6.2f));
+                using (var bb = new SolidBrush(BodyTheme.Ink)) g.DrawString(cs, csf, bb, c.Left + labelW, y + (ch - csf.GetHeight(g)) / 2, StringFormat.GenericTypographic);
                 y += ch + U(2);
-                y = PvpDim(g, c, y, L.T("The PvP screen shows this layer. Default: the one with the most EHP."));
             }
             using (var b = new SolidBrush(Color.FromArgb(26, BodyTheme.Ink))) g.FillRectangle(b, c.Left, y, c.Width, Math.Max(1f, U(0.5f)));
             y += U(5);
@@ -296,6 +323,70 @@ namespace TheNorns
             if (r.Offline.Count > 0) notes.Add(L.F("Offline, not counted: {0}.", string.Join(", ", r.Offline)));
             if (r.T3) notes.Add(L.T("T3 subsystems are not counted."));
             y = PvpDim(g, c, y, string.Join(" ", notes));
+            return y + U(6);
+        }
+
+        // SKILLS (owner, 28.11.2026): the characters logged in with EVE (ESI: skills and implants, read only), one row
+        // each: the name, when read (or the error), Remove. The key: Log in with EVE (while the browser is open: Cancel)
+        static bool esiHooked;
+        public static DateTime? EsiDemoNow;   // selftest: the "read" times
+        float PaintPvpSkills(Graphics g, RectangleF c, float y, float kh)
+        {
+            if (!esiHooked) { esiHooked = true; Esi.Changed += () => { try { BeginInvoke((Action)Invalidate); } catch { } }; }
+            var st = L.T("Skills");
+            Glow(g, st, TitleFont(st, U(7.2f)), Muted, c.Left, y);
+            y += U(11);
+            var pilots = Esi.Pilots;
+            var now = EsiDemoNow ?? DateTime.UtcNow;
+            foreach (var p in pilots)
+            {
+                float ch = U(14);
+                var row = new RectangleF(c.Left, y, c.Width, ch);
+                float ic = U(10);
+                var rm = new RectangleF(row.Right - ic - U(2), row.Top + (ch - ic) / 2, ic, ic);
+                string rid = "pvp:esi:remove:" + p.Id.ToString(CultureInfo.InvariantCulture);
+                bool hot = hotSpot == rid;
+                using (var b = new SolidBrush(hot ? BodyTheme.IconHover : BodyTheme.Icon)) MaterialIcon.Draw(g, MaterialIcon.Close, rm, b);
+                spots.Add(Tuple.Create(rid, RectangleF.Inflate(rm, U(3), U(3))));
+                float d = U(5.5f), lx = row.Left + U(2), ly = row.Top + ch / 2;
+                Lamp(g, lx, ly, d, p.Skills != null && p.Error == null);
+                var nf = TextFont(p.Name, U(7));
+                using (var b = new SolidBrush(BodyTheme.Ink)) g.DrawString(p.Name, nf, b, lx + d + U(5), ly - nf.GetHeight(g) / 2, StringFormat.GenericTypographic);
+                float nx = lx + d + U(5) + g.MeasureString(p.Name, nf, 1000, StringFormat.GenericTypographic).Width + U(8);
+                string info; Color col;
+                if (p.Busy) { info = L.T("Reading…"); col = BodyTheme.Label; }
+                else if (p.Error != null) { info = p.Error; col = BodyTheme.Accent; }
+                else if (p.Skills == null) { info = L.T("Not read yet"); col = BodyTheme.Label; }
+                else if (p.Kills == false) { info = L.T("Log in again to read your kills"); col = BodyTheme.Accent; }
+                else
+                {
+                    var age = now - p.Updated;
+                    info = L.F("{0} skills · {1} implants · read {2}", p.Skills.Levels.Count, p.Skills.Implants.Count,
+                        age.TotalMinutes < 1 ? L.T("now") : age.TotalHours < 1 ? L.F("{0} min ago", (int)age.TotalMinutes) : L.F("{0} h ago", (int)age.TotalHours));
+                    col = BodyTheme.Label;
+                }
+                var inf = TextFont(info, U(6.6f));
+                using (var b = new SolidBrush(col))
+                    g.DrawString(info, inf, b, new RectangleF(nx, ly - inf.GetHeight(g) / 2, rm.Left - U(6) - nx, inf.GetHeight(g) + U(1)),
+                        new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+                y += ch + U(2);
+            }
+            bool waiting = Esi.LoginState == "wait";
+            string kl = waiting ? L.T("Cancel") : L.T("Log in with EVE");
+            float kw = g.MeasureString(kl, TextFont(kl, U(7.5f)), 1000, StringFormat.GenericTypographic).Width + U(32);
+            PaintWideKey(g, new RectangleF(c.Left, y, kw, kh), waiting ? MaterialIcon.Close : MaterialIcon.Person, kl, "pvp:esi:login", waiting);
+            if (pilots.Count > 0)
+            {
+                string rl = L.T("Read now");
+                float rw = g.MeasureString(rl, TextFont(rl, U(7.5f)), 1000, StringFormat.GenericTypographic).Width + U(32);
+                PaintWideKey(g, new RectangleF(c.Left + kw + U(4), y, rw, kh), MaterialIcon.Refresh, rl, "pvp:esi:refresh", false);
+            }
+            y += kh + U(5);
+            if (waiting) y = PvpDim(g, c, y, L.T("Log in on the EVE page in your browser. The Norns waits for it."));
+            else if (Esi.LoginState != null) y = PvpWarning(g, c, y, Esi.LoginState);
+            y = PvpDim(g, c, y, pilots.Count == 0
+                ? L.T("Read only: your skills and implants for the raw damage, your killmails for the recap's kills. Without a login: all skills at V, no implants, kills unknown.")
+                : L.T("The log's character uses its own skills and killmails. A character not logged in: all skills at V, no implants, kills unknown."));
             return y + U(6);
         }
 

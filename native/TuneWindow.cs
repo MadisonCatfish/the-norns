@@ -28,7 +28,8 @@ namespace TheNorns
 
         public static void Line(string pilot, string raw, object parsed)
         {
-            string kind = parsed is DmgEvent ? (((DmgEvent)parsed).Out ? "DMG>" : "DMG<") : parsed is BountyEvent ? "ISK " : parsed is WarpFollowEvent ? "WARP" : "    ";
+            string kind = parsed is DmgEvent ? (((DmgEvent)parsed).Out ? "DMG>" : "DMG<") : parsed is BountyEvent ? "ISK " : parsed is WarpFollowEvent ? "WARP" : parsed is PvpEvent ? "PVP " :
+                (raw ?? "").Contains("(combat)") ? "CMB?" : "    ";   // a combat line no parser reads: a format to learn (PvP field test)
             var text = Regex.Replace(Tag.Replace(raw ?? "", ""), @"\s+", " ").Trim();
             if (text.Length > 200) text = text.Substring(0, 200) + "…";
             lines.AddLast(new LogLine { Wall = DateTime.Now, Pilot = pilot, Kind = kind, Text = text });
@@ -128,6 +129,23 @@ namespace TheNorns
             double shot = VortonShot[0] + VortonShot[1];
             line(F("mode {0}   runner {1}   shot {2}   repair {3} HP/s", new object[] { Competition ? "Competition" : DpsForm.Pvp ? "PvP" : "Standard", stats.Runner ?? "-", shot.ToString("0.#", inv), RunnerRepair.ToString("0.#", inv) }), ink);
             line(F("through the rod {0}/s   runner takes {1}/s   (last {2} s)", new object[] { Num(stats.RodDps(now, shot)), Num(stats.RunnerVortonTaken(now) + stats.RunnerNpcTaken(now)), Tune.Format(Tune.RodWindowS, Tune.RodWindowS.V) }), ink);
+
+            // PvP (owner, 29.11.2026): the fight, its state and the kill from EVE killmails
+            head("PVP");
+            var pf = pvpFight;
+            line(F("mode {0}   log {1}   lines {2} + {3}", new object[] { Pvp ? T("on") : T("off"), PvpLogPilot() ?? "-", pf.Events.Count, pf.Others.Count }), ink);
+            if (pf.Last != DateTime.MinValue)
+            {
+                string st = pf.Over(now) ? T("over (recap)") : pf.Idle(now) ? T("quiet (placeholders)") : T("fight");
+                line(F("fight {0}   first {1}   last {2}   {3}", new object[] { st, pf.First.ToString("HH:mm:ss", inv), pf.Last.ToString("HH:mm:ss", inv), ago(pf.Last) }), ink);
+                line(F("target {0}   wreck shots {1}", new object[] { pf.Target != null ? PvpFight.Who(pf.Target) : "-", pf.WreckVolleys }), ink);
+                pf.CheckKills(now);
+                line(F("kill {0}   killmails in the fight {1}", new object[] { pf.KillState, pf.Kills.Count }), pf.TargetKill != null ? acc : ink);
+            }
+            foreach (var ep in Esi.Pilots)
+                line("  " + InsPad(ep.Name, 22) + F("skills {0}   kills {1}   killmails read {2}   {3}", new object[] {
+                    ep.Skills != null ? ago(ep.Updated) : T("never"), ep.Kills == true ? T("yes") : ep.Kills == false ? T("log in again") : "?",
+                    ago(ep.KillsRead), ep.Error ?? ep.KillError ?? "" }), ep.Error != null || ep.Kills == false ? red : dim);
             return r;
         }
 
@@ -605,7 +623,10 @@ namespace TheNorns
                 // and an accent dot where values differ (no count)
                 var col = on ? BodyTheme.Accent : hot ? BodyTheme.Label : Color.FromArgb(130, 133, 140);
                 float ic = M(8.5f), tx = r.Left + M(6);
-                MaterialIcon.Draw(g, NavIcon(grp), new RectangleF(tx, r.Top + (rh - ic) / 2, ic, ic), Brushes(col));
+                var nav = NavIcon(grp);
+                // Swords is drawn in the -960..0 box (MaterialIcon.DrawSymbol), the others in 0..960
+                if (nav == MaterialIcon.Swords) MaterialIcon.DrawSymbol(g, nav, new RectangleF(tx, r.Top + (rh - ic) / 2, ic, ic), Brushes(col));
+                else MaterialIcon.Draw(g, nav, new RectangleF(tx, r.Top + (rh - ic) / 2, ic, ic), Brushes(col));
                 tx += ic + M(4);
                 bool changed = Tune.All.Any(p => p.Group == grp && p.Changed);
                 float dot = M(3.2f), room = r.Right - (changed ? M(6) + dot + M(3) : M(4)) - tx;
@@ -664,6 +685,9 @@ namespace TheNorns
                 case "ISK grid": return MaterialIcon.Grid;
                 case "Alerts": return MaterialIcon.Bell;
                 case "Lightning rod": return MaterialIcon.Bolt;
+                case "PvP HUD": return MaterialIcon.Swords;
+                case "PvP damage": return MaterialIcon.BarChart;
+                case "EVE login": return MaterialIcon.Person;
                 default: return MaterialIcon.Search;                    // Inspector
             }
         }
@@ -1109,13 +1133,15 @@ namespace TheNorns
                     foreach (var lg in L.Languages.Select(l => l[0]))
                     {
                         Lang = lg;
-                        foreach (var pg in new[] { "Smartbombs", "Anomaly timer", "Inspector" })
+                        foreach (var pg in new[] { "Smartbombs", "Anomaly timer", "PvP HUD", "PvP damage", "EVE login", "Inspector" })
                         {
                             w.ShowPage(pg);
                             using (var b = w.Render()) b.Save(System.IO.Path.Combine(dir, "tune_" + (lg == "en" ? "" : lg + "_") + pg.ToLowerInvariant().Replace(" ", "_") + ".png"), System.Drawing.Imaging.ImageFormat.Png);
                         }
                     }
                     langOverride = null;
+                    // the Inspector as text (the PvP part sits below the window's height)
+                    System.IO.File.WriteAllLines(System.IO.Path.Combine(dir, "tune_inspector.txt"), f.InspectReport(now).Select(x => x.Text));
                     // every page's name fits the side menu at its one size, with the dot of changed values: none runs by
                     Tune.VortonKernelS.V = Tune.VortonKernelS.Def * 2; Tune.Version++;
                     w.ShowPage("Vorton projector");

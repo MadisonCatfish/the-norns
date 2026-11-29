@@ -126,6 +126,44 @@ namespace TheNorns
         public static readonly P SoundRecentS = D("Alerts", "alert.sound_recent_s", "Alert sound only for", "s", 60, 5, 600, 5,
             "The alert sound plays only for a spawn this fresh. Old spawns that The Norns reads from the log at start stay silent.", true);
 
+        // ---- PvP HUD (owner, 29.11.2026: the PvP mode's times and limits) ----
+        public static readonly P PvpGapS = D("PvP HUD", "pvp.fight_gap_s", "New fight after", "s", 60, 20, 600, 5,
+            "No combat line for this long: the next line starts a new fight, and the recap of the last one closes.", true);
+        public static readonly P PvpIdleS = D("PvP HUD", "pvp.idle_s", "Placeholders after", "s", 30, 5, 300, 1,
+            "No combat line for this long: the HUD blocks go back to their placeholders.", true);
+        public static readonly P PvpRecapS = D("PvP HUD", "pvp.recap_s", "Recap after", "s", 20, 5, 120, 1,
+            "No combat line for this long: the fight is over and the fight recap shows.", true);
+        public static readonly P PvpPodS = D("PvP HUD", "pvp.pod_s", "EWAR pod stays", "s", 20, 5, 120, 1,
+            "A scram, point, neut or nos pod stays this long after the pilot's last line on you.", true);
+        public static readonly P PvpCapS = D("PvP HUD", "pvp.cap_s", "Neut and reps window", "s", 10, 2, 60, 1,
+            "Neut, nos and remote reps on you per second: over this many last seconds. Capacitor empty also shows this long.", true);
+        public static readonly P PvpTypesS = D("PvP HUD", "pvp.types_s", "Damage types window", "s", 3, 1, 20, 0.5,
+            "The damage type icons light up for the types of the hits in this many last seconds.");
+        public static readonly P PvpAppS = D("PvP HUD", "pvp.app_s", "Application window", "s", 20, 5, 120, 1,
+            "APPLICATION shows the hit quality of this many last seconds. The recap keeps the whole fight.", true);
+        public static readonly P PvpStopCycles = D("PvP HUD", "pvp.stop_cycles", "Weapon stopped after", "cycles", 3, 1, 10, 1,
+            "A weapon with no shot for this many of its own cycles has stopped: its row dims and its DPS goes to 0. Its cycle is the gap seen between its shots.", true);
+        public static readonly P PvpStopMinS = D("PvP HUD", "pvp.stop_min_s", "Weapon stopped, at least", "s", 6, 2, 30, 0.5,
+            "The weapon stopped rule never waits less than this, for weapons with a short cycle.");
+        public static readonly P PvpAppRows = D("PvP HUD", "pvp.app_rows", "Application rows", "", 3, 1, 6, 1,
+            "The most weapon rows in APPLICATION. A fit with fewer weapon groups uses fewer rows.", true);
+        public static readonly P PvpCapDryPct = D("PvP HUD", "pvp.cap_dry_pct", "Capacitor empty: neut took", "%", 25, 5, 75, 1,
+            "A neut that took this share of its usual amount or less found the capacitor empty: yours (an enemy neut) or the target's (your neut).", true);
+
+        // ---- PvP damage: Applied % and the target's resists from your hits ----
+        public static readonly P PvpResistHits = D("PvP damage", "pvp.resist_hits", "Resists need hits", "hits", 4, 2, 30, 1,
+            "A target resist (≈) shows after this many hits of one damage type. More hits: a surer value that comes later.", true);
+        public static readonly P PvpResistPct = D("PvP damage", "pvp.resist_pct", "Full hit percentile", "%", 90, 50, 100, 1,
+            "Your best hits are the ones that applied in full: this percentile of your hits against the raw damage gives the resist. Lower: higher resists.", true);
+
+        // ---- EVE login (ESI) ----
+        public static readonly P EsiSkillsMin = D("EVE login", "esi.skills_min", "Skills read every", "min", 60, 15, 1440, 5,
+            "How often the app reads the skills and implants of the characters logged in with EVE.", true);
+        public static readonly P EsiKillWatchMin = D("EVE login", "esi.kill_watch_min", "Kills watched for", "min", 15, 5, 60, 1,
+            "After a fight, the app looks for its killmail this long. Then the recap says No kill.", true);
+        public static readonly P EsiKillReadS = D("EVE login", "esi.kill_read_s", "Kills read every", "s", 60, 60, 300, 10,
+            "How often the app reads your killmails after a fight. EVE refreshes that list only every 5 min.", true);
+
         // ---- Lightning rod ----
         public static readonly P RodWindowS = D("Lightning rod", "rod.window_s", "Number window", "s", 10, 2, 60, 1,
             "The Lightning rod numbers (damage through the runner, damage the runner takes) average over this many last seconds.", true);

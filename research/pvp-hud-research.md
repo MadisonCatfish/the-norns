@@ -679,7 +679,42 @@ python -I tools/pvpdb/check_pvpdb.py native/res/pvp_db.json <gamelogs_dir>
 
 **Решение владельца 28.11.2026 (pvp8):** в режиме PvP корпус компактный (compact strip и band). Высота корпуса идёт за содержимым HUD: пустого места внизу нет, при новых строках корпус растёт. Settings в режиме PvP: полная высота, compact strip. Live resize в работающем приложении не проверен. Владелец одобрил 28.11.2026.
 
-**Не в этой части:** EWAR pods, neut / cap pressure, logi watch, spool-up, DPS in/out ratio, fight recap, drones bar (переключатель в Settings пока ничего не делает).
+**Не в первой части:** EWAR pods, neut / cap pressure, logi watch, spool-up, DPS in/out ratio, fight recap, drones bar. Они сделаны во второй части (6.8).
+
+### 6.8 PvP HUD, вторая часть (`PvpHud.cs`, `PvpPods.cs`, test build `build\pvp9`)
+
+**Parser** (`GameLogParser.PvpLine`, тип `PvpEvent`). Новые строки читаются только там, где раньше parser возвращал null. Для режима Standard `DmgEvent` не изменился: новое поле `MissWeapon` (оружие из строки промаха) читает только PvP.
+
+| Строка | Направление |
+|---|---|
+| `N GJ energy neutralized X - module` | только по цвету: `0xffe57f7f` на меня, `0xff7fffff` мой; без цвета строка не считается |
+| `±N GJ energy drained from/to X - module` | `+ from` мой, `- to` на меня |
+| `N remote armor/shield repaired/boosted by/to X - module` | `by` на меня, `to` мои |
+| `N remote capacitor transmitted by/to X - module` | так же |
+| `Warp scramble/disruption attempt from A to B` | `to you!` на меня, `from you` мой; иначе (один член флота на другого) не считается |
+| `(notify) M requires N units of charge. The capacitor has only K units.` | мой capacitor пуст; числа в локальном формате (`40,0`) |
+| `(notify) All drones returning to drone bay` | счёт drones начинается заново |
+
+Строки combat, которые parser не знает, Tuning → Inspector помечает `CMB?`. Так в поле можно собрать форматы web, ECM, damp, TD, TP. Строк для них нет ни в одном log владельца, поэтому pods для них не сделаны.
+
+**HUD:**
+- **EWAR pods** (Figma 10): отдельное layered окно у корпуса, никогда не берёт фокус у EVE. Одна pod на группу (scram, point, neut, nos), ×N = источники за 20 s. Сторону выбирают в Modes → PvP (Left / Top / Right, config `pvp_pods`). Если client squares стоят на той же стороне, pods стоят за ними.
+- **DPS** in / out за 5 s и ratio. «The fight goes against you»: 10 s подряд входящий урон не меньше 1,5 × исходящего. Это подсказка: HP сторон неизвестны.
+- **CAP:** neut + nos на меня, GJ/s за 10 s, и число источников. Capacitor пуст, если модуль не включился (notify) или если neut на меня взял 25 % номинала или меньше (в log 27.11: 5 и 2 из 50 GJ; falloff даёт больше: 114 из 165).
+- **TARGET:** «Target capacitor empty», если мой neut взял 25 % номинала или меньше.
+- **REPS:** reps на меня (HP/s, от кого) и мои reps. Reps = 0 значит «layer not touched».
+- **SPOOL:** Triglavian, свой и на меня. Bonus = perCycle × (циклов подряд − 1), не больше max; пауза в два цикла сбрасывает счёт.
+- **Drones bar** (owner, 28.11.2026): строки YOURS и ENEMY всегда на месте, когда bar включён, и строка для заметки тоже (HUD не прыгает). Сколько drones бьют сейчас: больше всего попаданий в окне 0,6 цикла drone, лучшее за три цикла. Меньше максимума = «×4 of 5»: drone убит или вне range. В log нет строки о гибели drone, поэтому это формула. Когда bar включён, drones не показываются в APPLICATION.
+- **Fight recap:** через 20 s без строк, вместо HUD до следующего боя или Close. Dealt, Taken, Hit quality, timeline (первое попадание, scram / point, neut, пустой capacitor, kill), урон по оружию и по врагам.
+- **Высота корпуса** не больше рабочей области экрана.
+- **TARGET как MY SHIP** (owner, 28.11.2026, `pvp13`): строка на каждый тип урона; левая иконка — урон, который я наношу сейчас (тускло / возможный / точный), правая — тип; затем base resist цели на SHD и ARM. Самый слабый тип каждого слоя — рамка accent и MIN; мой точный тип на самом слабом resist — зелёное кольцо. Mini оставляет короткие полосы SHD / ARM.
+- **My ship — опция** (owner, 28.11.2026, test build `pvp11`): lamp `My ship` в Modes → PvP → HUD, по умолчанию on (config `pvp_my_ship`). Off: нет блока MY SHIP, экран начинается со строк DPS / CAP / REPS / SPOOL; в mini — только цель. Строки DPS / CAP / REPS / SPOOL — тоже опция (`pvp12`): lamp `DPS, capacitor, reps, spool`, config `pvp_fight_lines`, по умолчанию on.
+- **Клик в режиме PvP** (`pvp10`): в standalone весь корпус отвечал Windows `HTCAPTION`, клик по строке log и по Close в recap начинал перетаскивание. Теперь эти места отвечают `HTCLIENT`; `--selftest-pvplive` проверяет `WM_NCHITTEST`.
+
+**Проверка:**
+- Renders из трёх реальных боёв (имена заменены): Sabre 27.11 (`pvp_demo2.log`), small gang 19.11 (`pvp_demo3.log`), Wolf 28.11 (`pvp_demo4.log`).
+- `--selftest-pvplive`: настоящий tail на временной папке Gamelogs, два log, выбор log кликом (mouse down + up), строки дописываются частями (одна строка разрезана), высота корпуса идёт за HUD, пауза > 60 s начинает новый бой. Результат: ALL PASS.
+- Не проверено: окно pods на живом экране (renders рисуют pods рядом с корпусом), web / ECM / damp / TD / TP.
 
 ## 7. Следующие шаги (предложение, не сделано)
 
@@ -687,3 +722,15 @@ python -I tools/pvpdb/check_pvpdb.py native/res/pvp_db.json <gamelogs_dir>
 2. Решить Tier B (clipboard, ESI, zKill) — это изменение README и privacy-обещаний.
 3. Таблица ship → race/class/resists/sig/speed из CCP SDE (лицензия CCP для community developers), обновлять с каждым expansion.
 4. Скетч UI PvP mode (по правилу проекта: сначала скриншоты/скетч, потом код).
+
+### 6.9 Field test 28.11.2026 (Tholos): EWAR in the log
+- Web: no line in the log of the webbed pilot nor of the webbing pilot. Web, ECM, damp, TD, TP are not expected (owner): pods only for scram, point, neut, nos.
+- Point / scram: one line at the module start; the pod stays while the same pilot acts on me in the last 20 s.
+- Neut / nos pod: xN = modules (pilot + module), not pilots.
+
+
+### 6.10 MY SHIP = capacitor (pvp22, 28.11.2026)
+- Owner: the 4 resist bars told nothing about the fight; replaced by one CAP bar: neut/nos pressure GJ/s vs peak recharge (2.5 x capacity / recharge time, from the fit, skills V).
+- A capacitor level model was checked on the owner's Tholos fight 14:09-14:12: at 14:10:32 the client had 48.8 GJ, the model 894 GJ (neuts only) or 403 GJ (booster always on). Own module use and the start level are not in the log: no level is shown. Exact empty only: capempty notify (the level), or a neut that took <= 25 % of the most it took this fight.
+- Received damage: stelsing's log has 0 incoming lines while U MAI DI hit stelsing 240 times: that client filters received damage messages.
+

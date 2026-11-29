@@ -8,6 +8,8 @@ obj/
 # Temporary, scratch, and archives
 *.zip
 *.log
+# the self-test demo logs (real fights, names replaced): build.ps1 embeds them
+!native/res/pvp_demo*.log
 *.gif
 .vs/
 *.user
@@ -18,6 +20,17 @@ UI moodboard/
 STATUS.md
 FIXES.md
 publish/
+
+# local research copies, tools and media (not ours, or too big)
+pyfa_src/
+eve_o_preview_src/
+eve_preview_manager_src/
+tools/ilspy/
+tools/ilspycmd/
+Log PVP/
+*.mp4
+graphify-out/
+.graphifyignore
 
 # wrangler files
 .wrangler

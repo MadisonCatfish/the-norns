@@ -39,6 +39,9 @@ namespace TheNorns
             int sdps = Array.IndexOf(args, "--selftest-dps");
             if (sdps >= 0 && args.Length > sdps + 1) { DpsForm.SelfTest(args[sdps + 1]); return; }
             // --selftest-pvpfit <pvp_db.json|-> <fits.txt> <out.txt>: PvP mode fit parser and resist calculation (PvpFit.cs)
+            // --selftest-pvplive <dir>: PvP mode on a log being written (a temp Gamelogs folder), the pick by a click (PvpHud.cs)
+            int spl = Array.IndexOf(args, "--selftest-pvplive");
+            if (spl >= 0 && args.Length > spl + 1) { DpsForm.SelfTestPvpLive(args[spl + 1]); return; }
             int spf = Array.IndexOf(args, "--selftest-pvpfit");
             if (spf >= 0 && args.Length > spf + 3) { PvpFit.SelfTest(args[spf + 1], args[spf + 2], args[spf + 3]); return; }
             // --demo-anim <dir> [scene]: the site's short recordings, frames as PNGs (Anim.cs)
