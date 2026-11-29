@@ -16,16 +16,16 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("The Norns")]
 [assembly: System.Reflection.AssemblyProduct("The Norns")]
 [assembly: System.Reflection.AssemblyDescription("A DPS meter for EVE Online from the combat log. Not affiliated with CCP hf.")]
-[assembly: System.Reflection.AssemblyVersion("1.8.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.8.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.8.1")]
+[assembly: System.Reflection.AssemblyVersion("1.8.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.2.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.8.2")]
 
 namespace TheNorns
 {
     static class AppInfo
     {
         public const string Name = "The Norns";   // the app's name everywhere the user sees it
-        public const string Version = "1.8.1";
+        public const string Version = "1.8.2";
         // semantic versioning MAJOR.MINOR.PATCH; Channel "" = a stable release, "beta" / "rc.1" for previews
         public const string Channel = "";
         public static string VersionText { get { return Version + (Channel != "" ? " " + Channel : ""); } }
@@ -50,9 +50,21 @@ namespace TheNorns
     // config.json: plain JSON, key order kept, the last version saved next to it as config.json.bak
     static class ConfigStore
     {
+        // a file that is not good JSON (cut off by a crash or a power loss): the last good one, config.json.bak (code review
+        // 1.8.1, C4); the next save writes a good config.json again
         public static Dictionary<string, object> Load(string path)
         {
-            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            try { return Parse(path); }
+            catch
+            {
+                if (!File.Exists(path + ".bak")) throw;
+                try { return Parse(path + ".bak"); } catch { }
+                throw;
+            }
+        }
+        static Dictionary<string, object> Parse(string path)
+        {
+            var js = new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
             return (Dictionary<string, object>)js.DeserializeObject(File.ReadAllText(path, Encoding.UTF8).TrimStart('﻿'));
         }
 
@@ -61,11 +73,23 @@ namespace TheNorns
             var sb = new StringBuilder();
             Write(sb, root, 0);
             sb.Append('\n');
+            bool good = false;   // only a good file becomes the .bak: a broken one must not push the last good one out
+            try { if (File.Exists(path)) { Parse(path); good = true; } } catch { }
+            WriteAtomic(path, sb.ToString(), good ? path + ".bak" : null);
+        }
+
+        // the whole new file or the old one, never a part (code review 1.8.1, C4/C5): a temp file, then File.Replace
+        // (one NTFS step); backup: where the old file goes, null for none
+        public static void WriteAtomic(string path, string text, string backup)
+        {
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-            if (File.Exists(path)) File.Copy(path, path + ".bak", true);
-            File.Copy(tmp, path, true);
-            File.Delete(tmp);
+            File.WriteAllText(tmp, text, new UTF8Encoding(false));
+            try
+            {
+                if (File.Exists(path)) File.Replace(tmp, path, backup, true);
+                else File.Move(tmp, path);
+            }
+            catch (PlatformNotSupportedException) { File.Copy(tmp, path, true); File.Delete(tmp); }   // a file system with no replace
         }
 
         public static Dictionary<string, object> Obj(Dictionary<string, object> d, string key)

@@ -322,7 +322,7 @@ namespace TheNorns
                 using (var p = Round(tile, 5))
                 {
                     using (var b = new SolidBrush(Color.FromArgb(4, 4, 5))) g.FillPath(b, p);
-                    var st2 = g.Save(); g.SetClip(p);
+                    var st2 = g.Save(); g.SetClip(p, System.Drawing.Drawing2D.CombineMode.Intersect);   // within the page's clip (scrolled)
                     PowerAnims.Draw(an, "tile", g, tile, Potato ? 0 : Clock, BodyTheme.Accent);
                     g.Restore(st2);
                     using (var pen = new Pen(cur ? BodyTheme.Accent : hot ? Color.FromArgb(120, BodyTheme.Ink) : Color.FromArgb(40, BodyTheme.Ink), cur ? 1.5f : 1f)) g.DrawPath(pen, p);
@@ -838,7 +838,7 @@ namespace TheNorns
                 using (var p = Round(box, 6)) using (var b = new SolidBrush(Color.FromArgb(10, BodyTheme.Ink))) g.FillPath(b, p);
                 box.Inflate(-U(6), -U(5));
                 var st2 = g.Save();
-                g.SetClip(box);
+                g.IntersectClip(box);
                 if (aboutView == "news")
                 {
                     // What's new: the text left of a scroll bar, as on the other pages (owner, 12.11.2026: the 1.6.0 notes

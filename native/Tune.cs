@@ -34,6 +34,8 @@ namespace TheNorns
         public static int Version;
         public static bool Enabled;
         public static bool AnyChanged { get { return all.Any(p => p.Changed); } }
+        // the keys that differ from their defaults (a session saved while tuned keeps them: code review 1.8.1, B4)
+        public static List<string> ChangedKeys() { return all.Where(p => p.Changed).Select(p => p.Key).ToList(); }
 
         static P D(string group, string key, string label, string unit, double def, double min, double max, double step, string help,
                    bool isInt = false, bool newOnly = false)
@@ -269,7 +271,7 @@ namespace TheNorns
                     sb.Append("  \"").Append(changed[i].Key).Append("\": ").Append(changed[i].V.ToString("R", CultureInfo.InvariantCulture))
                       .Append(i < changed.Count - 1 ? ",\n" : "\n");
                 sb.Append("}\n");
-                File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
+                ConfigStore.WriteAtomic(FilePath, sb.ToString(), null);   // the whole file or the old one (code review 1.8.1, C5)
                 fileTime = File.GetLastWriteTimeUtc(FilePath);
                 LastError = null;
             }

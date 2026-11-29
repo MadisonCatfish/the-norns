@@ -54,6 +54,7 @@ namespace TheNorns
             public DateTime KillsRead;    // UTC of the last killmails read (or try)
             public string KillError;
             public bool KillsBusy;
+            internal readonly object GrantLock = new object();   // one refresh grant at a time (code review 1.8.1, B5)
         }
 
         // one killmail: who died, in what, when (UTC)
@@ -74,7 +75,7 @@ namespace TheNorns
         static List<Pilot> pilots;
         public static event Action Changed;   // a pilot added, read or removed (any thread)
         public static string LoginState;      // null, "wait" (the browser is open), or an error text
-        static TcpListener listener;
+        static TcpListener listener, listener6;   // 127.0.0.1 and ::1 only (code review 1.8.1, B3: never every interface)
         static string FilePath { get { return Path.Combine(AppInfo.DataDir, "esi_pilots.json"); } }
         static bool offline;
         public static bool Offline { get { return offline || DpsForm.SelfTesting; } set { offline = value; } }   // the self-test: no network, no file
@@ -131,22 +132,28 @@ namespace TheNorns
             try
             {
                 StopListener();
-                listener = new TcpListener(IPAddress.IPv6Any, Port);
-                listener.Server.DualMode = true;   // localhost may be ::1 or 127.0.0.1
+                // the callback is http://localhost: the browser may use 127.0.0.1 or ::1, so both loopbacks, nothing else
+                listener = new TcpListener(IPAddress.Loopback, Port);
                 listener.Start();
+                try { listener6 = new TcpListener(IPAddress.IPv6Loopback, Port); listener6.Start(); } catch { listener6 = null; }   // IPv6 off: 127.0.0.1 only
             }
             catch (Exception ex) { LoginState = L.F("Port {0} is in use: {1}", Port, ex.Message); Fire(); return; }
             LoginState = "wait"; Fire();
             var url = Sso + "authorize?response_type=code&redirect_uri=" + Uri.EscapeDataString(Callback) + "&client_id=" + ClientId +
                       "&scope=" + Uri.EscapeDataString(Scopes) + "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state;
             try { Process.Start(url); } catch (Exception ex) { LoginState = ex.Message; StopListener(); Fire(); return; }
-            var lis = listener;
-            new Thread(() => Wait(lis, verifier, state)) { IsBackground = true, Name = "EVE login" }.Start();
+            TcpListener lis = listener, lis6 = listener6;
+            new Thread(() => Wait(lis, lis6, verifier, state)) { IsBackground = true, Name = "EVE login" }.Start();
         }
         public static void CancelLogin() { StopListener(); LoginState = null; Fire(); }
-        static void StopListener() { try { if (listener != null) listener.Stop(); } catch { } listener = null; }
+        static void StopListener()
+        {
+            try { if (listener != null) listener.Stop(); } catch { }
+            try { if (listener6 != null) listener6.Stop(); } catch { }
+            listener = null; listener6 = null;
+        }
 
-        static void Wait(TcpListener lis, string verifier, string state)
+        static void Wait(TcpListener lis, TcpListener lis6, string verifier, string state)
         {
             string err = null;
             try
@@ -155,25 +162,33 @@ namespace TheNorns
                 while (true)
                 {
                     if (DateTime.UtcNow > deadline) { err = L.T("The login took too long. Try again."); break; }
-                    if (!lis.Pending()) { Thread.Sleep(100); if (listener != lis) return; continue; }
-                    using (var client = lis.AcceptTcpClient())
+                    if (listener != lis) return;
+                    var from = lis.Pending() ? lis : lis6 != null && lis6.Pending() ? lis6 : null;
+                    if (from == null) { Thread.Sleep(100); continue; }
+                    // one bad request (another program, a stale tab, a wrong state) must not end the login: answer it, wait on
+                    try
+                    {
+                    using (var client = from.AcceptTcpClient())
                     using (var ns = client.GetStream())
                     {
+                        var peer = client.Client.RemoteEndPoint as IPEndPoint;
+                        if (peer == null || !IPAddress.IsLoopback(peer.Address)) continue;
                         ns.ReadTimeout = 5000;
                         var buf = new byte[8192]; int n = ns.Read(buf, 0, buf.Length);
                         var first = Encoding.ASCII.GetString(buf, 0, Math.Max(0, n)).Split('\n')[0];
                         var parts = first.Split(' ');
                         string path = parts.Length > 1 ? parts[1] : "";
-                        if (!path.StartsWith("/callback", StringComparison.Ordinal)) { Reply(ns, 404, "Not found."); continue; }   // the favicon and the like
+                        if (path != "/callback" && !path.StartsWith("/callback?", StringComparison.Ordinal)) { Reply(ns, 404, "Not found."); continue; }   // the favicon and the like
                         var q = Query(path);
                         string code, st;
                         q.TryGetValue("code", out code); q.TryGetValue("state", out st);
-                        if (st != state || string.IsNullOrEmpty(code))
+                        if (st != state) { Reply(ns, 400, "The Norns: this is not the login that was started."); continue; }
+                        if (string.IsNullOrEmpty(code))   // EVE's own answer without a code: the player said no, or EVE refused
                         {
                             Reply(ns, 400, "The Norns: the login did not complete. Close this tab and try again.");
                             err = L.T("The login did not complete."); break;
                         }
-                        Reply(ns, 200, "The Norns: login complete. You can close this tab.");
+                        try { Reply(ns, 200, "The Norns: login complete. You can close this tab."); } catch (IOException) { }   // the tab closed: the code is still good
                         var tok = Post("token", "grant_type=authorization_code&code=" + Uri.EscapeDataString(code) + "&client_id=" + ClientId + "&code_verifier=" + verifier);
                         var p = FromToken(tok);
                         lock (sync)
@@ -186,6 +201,11 @@ namespace TheNorns
                         Read(p, Convert.ToString(tok["access_token"]));
                         break;
                     }
+                    }
+                    catch (IOException) { continue; }            // a connection that stalled or closed: the next one
+                    catch (SocketException) { continue; }
+                    catch (ArgumentException) { continue; }      // a bad escape in the query
+                    catch (UriFormatException) { continue; }
                 }
             }
             catch (Exception ex) { err = ex.Message; }
@@ -249,19 +269,41 @@ namespace TheNorns
             {
                 try
                 {
-                    var tok = Post("token", "grant_type=refresh_token&refresh_token=" + Uri.EscapeDataString(p.Refresh) + "&client_id=" + ClientId);
-                    if (tok.ContainsKey("refresh_token")) { p.Refresh = Convert.ToString(tok["refresh_token"]); lock (sync) Save(); }   // EVE rotates it
+                    var tok = Grant(p);
                     try { p.Kills = HasScope(Claims(tok), KillScope); } catch { }
                     Read(p, Convert.ToString(tok["access_token"]));
                 }
                 catch (Exception ex)
                 {
                     // EVE refused the token (revoked, or the app's access removed): the pilot must log in again
-                    if (ex.Message.Contains("invalid_grant")) { p.Error = L.T("Log in again."); p.Refresh = null; lock (sync) Save(); }
+                    if (p.Refresh == null) p.Error = L.T("Log in again.");   // Grant cleared the token EVE refused
                     else p.Error = ex.Message;
                     p.Busy = false; Fire();
                 }
             }) { IsBackground = true, Name = "ESI read" }.Start();
+        }
+        // the skills read and the killmails read run on their own threads: EVE rotates the refresh token on each grant,
+        // so two grants at once would spend the same token twice and the loser would wipe the winner's new one
+        static Dictionary<string, object> Grant(Pilot p)
+        {
+            lock (p.GrantLock)
+            {
+                string sent = p.Refresh;
+                if (sent == null) throw new InvalidOperationException(L.T("Log in again."));
+                try
+                {
+                    var tok = Post("token", "grant_type=refresh_token&refresh_token=" + Uri.EscapeDataString(sent) + "&client_id=" + ClientId);
+                    if (tok.ContainsKey("refresh_token")) { p.Refresh = Convert.ToString(tok["refresh_token"]); lock (sync) Save(); }   // EVE rotates it
+                    return tok;
+                }
+                catch (Exception ex)
+                {
+                    // EVE refused this token (revoked, or the app's access removed): the pilot must log in again;
+                    // but only if no newer token came in meanwhile (a login again, the other read)
+                    if (ex.Message.Contains("invalid_grant") && p.Refresh == sent) { p.Refresh = null; lock (sync) Save(); }
+                    throw;
+                }
+            }
         }
         static void Read(Pilot p, string access)
         {
@@ -294,8 +336,7 @@ namespace TheNorns
             {
                 try
                 {
-                    var tok = Post("token", "grant_type=refresh_token&refresh_token=" + Uri.EscapeDataString(p.Refresh) + "&client_id=" + ClientId);
-                    if (tok.ContainsKey("refresh_token")) { p.Refresh = Convert.ToString(tok["refresh_token"]); lock (sync) Save(); }
+                    var tok = Grant(p);
                     p.Kills = HasScope(Claims(tok), KillScope);
                     if (p.Kills == true)
                     {
@@ -347,7 +388,7 @@ namespace TheNorns
                 }
                 catch (Exception ex)
                 {
-                    if (ex.Message.Contains("invalid_grant")) { p.Error = L.T("Log in again."); p.Refresh = null; lock (sync) Save(); }
+                    if (p.Refresh == null) p.Error = L.T("Log in again.");   // Grant cleared the token EVE refused
                     else if (ex.Message.StartsWith("HTTP 403")) p.Kills = false;
                     else p.KillError = ex.Message;
                 }

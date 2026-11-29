@@ -151,11 +151,12 @@ namespace TheNorns
                     if (parts.Length > 2)
                         other += " - " + string.Join(" - ", parts, 0, parts.Length - 2);
                     string weapon = parts.Length > 1 ? parts[parts.Length - 2].Trim() : "";
+                    other = Decode(other); weapon = Decode(weapon);   // "Pilot &lt;TICK&gt;(Ship)": as PvpLine (code review 1.8.1, D3)
                     return new DmgEvent { T = t, Pilot = pilot, Out = m.Groups[2].Value == "to", Amount = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
                                           Other = other, Quality = parts[parts.Length - 1].Trim(), Weapon = weapon };
                 }
-                if ((m = MissOut.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = true, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses", MissWeapon = AfterDash(text) };
-                if ((m = MissIn.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = false, Amount = 0, Other = m.Groups[1].Value, Quality = "Misses", MissWeapon = AfterDash(text) };
+                if ((m = MissOut.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = true, Amount = 0, Other = Decode(m.Groups[1].Value), Quality = "Misses", MissWeapon = Decode(AfterDash(text)) };
+                if ((m = MissIn.Match(text)).Success) return new DmgEvent { T = t, Pilot = pilot, Out = false, Amount = 0, Other = Decode(m.Groups[1].Value), Quality = "Misses", MissWeapon = Decode(AfterDash(text)) };
                 return PvpLine(t, pilot, text, h.Groups[3].Value);
             }
             else if (channel == "bounty")
@@ -238,12 +239,23 @@ namespace TheNorns
             }
             return null;
         }
+        static string Decode(string s) { return s == null || s.IndexOf('&') < 0 ? s : System.Net.WebUtility.HtmlDecode(s); }
+
         // a number as the client writes it in its language: "40,0", "1 578,5", "1,578.5", "86.0"
         public static double LocalNumber(string s)
         {
             s = (s ?? "").Replace(" ", "").Replace(" ", "").Trim();
             int c = s.LastIndexOf(','), d = s.LastIndexOf('.');
-            if (c > d) s = s.Replace(".", "").Replace(',', '.'); else s = s.Replace(",", "");
+            if (c >= 0 && d >= 0) s = c > d ? s.Replace(".", "").Replace(',', '.') : s.Replace(",", "");   // both: the last one is the decimal point
+            else if (c >= 0 || d >= 0)
+            {
+                // one kind only (code review 1.8.1, D2): "5,700,000" or "1.500" are thousands; "40,0", "86.0" decimals
+                char sep = c >= 0 ? ',' : '.';
+                var parts = s.Split(sep);
+                string lead = parts[0].TrimStart('-');
+                bool thousands = parts.Length > 2 || parts[1].Length == 3 && lead.Length >= 1 && lead.Length <= 3 && lead != "0";   // "0,125": a decimal
+                s = thousands ? s.Replace(sep.ToString(), "") : s.Replace(sep, '.');
+            }
             double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0;
         }
 
@@ -326,7 +338,8 @@ namespace TheNorns
             var res = new List<DmgEvent>();
             PvpOut.Clear();
             var fleet = new List<Tuple<DateTime, int, object, string>>();   // (time, 0 bounty / 1 warp, event, pilot)
-            if (DateTime.UtcNow >= nextScan && (AutoDiscover || fileOf.Count < pilots.Count)) { nextScan = DateTime.UtcNow.AddSeconds(Tune.LogRescanS.V); Scan(); }
+            if (DateTime.UtcNow >= nextScan) {   // also with every pilot followed: a pilot's new session log (B1)
+                 nextScan = DateTime.UtcNow.AddSeconds(Tune.LogRescanS.V); Scan(); }
             if (stats != null)
             {
                 foreach (var p in pilots) stats.EnsurePilot(p);
@@ -380,6 +393,9 @@ namespace TheNorns
                         }
                     }
                 }
+                // the followed file is gone (logs cleaned while the app runs): let the next scan find the pilot's file again
+                catch (FileNotFoundException) { Forget(kv.Key); }
+                catch (DirectoryNotFoundException) { Forget(kv.Key); }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
@@ -420,9 +436,14 @@ namespace TheNorns
                 var files = new DirectoryInfo(Dir).GetFiles("*.txt")
                     .Where(x => x.LastWriteTimeUtc >= fresh || (quietClient && x.LastWriteTimeUtc >= since.AddHours(-24)))
                     .OrderByDescending(x => x.LastWriteTimeUtc);
+                // newest first: the first file of a pilot in this list is that pilot's current log (code review 1.8.1, B1:
+                // a relog or a restart starts a new file, which must take the place of the old one)
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var f in files)
                 {
-                    if (notOurs.Contains(f.FullName) || fileOf.ContainsValue(f.FullName)) continue;
+                    if (notOurs.Contains(f.FullName)) continue;
+                    var followed = fileOf.FirstOrDefault(kv => kv.Value == f.FullName).Key;
+                    if (followed != null) { seen.Add(followed); continue; }
                     bool old = f.LastWriteTimeUtc < fresh;
                     var who = Listener(f.FullName);
                     if (string.IsNullOrEmpty(who)) continue;
@@ -435,7 +456,8 @@ namespace TheNorns
                         pilots.Add(pilot);
                     }
                     if (pilot == null) { notOurs.Add(f.FullName); continue; }
-                    if (fileOf.ContainsKey(pilot)) continue;   // an older file of the same pilot
+                    if (!seen.Add(pilot)) continue;   // an older file of the same pilot
+                    if (fileOf.ContainsKey(pilot)) Forget(pilot);   // a newer file than the followed one: the pilot's new session
                     fileOf[pilot] = f.FullName; pos[f.FullName] = old ? f.Length : Math.Max(0, f.Length - Tune.LogNewFileKb.I * 1024L);
                 }
                 Status = fileOf.Count == 0 ? L.T("waiting for the combat log") :
@@ -444,6 +466,15 @@ namespace TheNorns
                 Following = fileOf.Count > 0;
             }
             catch (Exception ex) { Status = L.T("combat log:") + " " + ex.Message; }
+        }
+
+        // stop following a pilot's file (a newer one replaces it, or it is gone); the pilot stays known
+        void Forget(string pilot)
+        {
+            string f;
+            if (!fileOf.TryGetValue(pilot, out f)) return;
+            fileOf.Remove(pilot); pos.Remove(f); rest.Remove(f); utf8.Remove(f);
+            nextScan = DateTime.MinValue;
         }
 
         // "Listener: Pilot-1" in the first lines of the file

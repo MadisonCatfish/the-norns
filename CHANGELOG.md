@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.2 — 2026-11-29
+
+A hotfix after an external code review of 1.8.1.
+
+- Combat log: when a character relogs or the client restarts, EVE starts a new log file; The Norns now follows the new file (before, that pilot stayed at 0 DPS and its bounties were lost). A log file deleted while the app runs is let go and found again.
+- EVE login: the login's local callback listens on this PC only (127.0.0.1 and ::1), not on the network. A wrong or stray request no longer ends the login. One token refresh at a time per character, so the skills read and the killmails read cannot spend the same token.
+- Update: the one-click update runs the installer only when its SHA-256 from the release notes matches; with no hash it opens the release page.
+- Settings, statistics and tuning files are written whole (a temp file, then one replace): a crash or a power loss can no longer leave half a file. A broken config.json is read from its last good copy (config.json.bak).
+- Statistics: sessions are always saved. A session saved while Tuning values were changed shows TUNED; its tooltip lists the changed values. Before, no session was saved while any value was tuned.
+- PvP past fights: smartbomb and Vorton fights are kept when the pilot you hit also hits you, or a pilot tackles, neuts or nos you (before, every outgoing area hit was dropped). Neut, nos and tackle lines that name only a ship ("Gnosis [TICK]") keep a fight going.
+- PvP recap: the card shows when the fight is over, not before (max of "Recap after" and the fight's own end), so a reload pause no longer shows a card that the next volley takes away.
+- Names written by the client as `Pilot &lt;TICK&gt;` are read as `Pilot <TICK>` on damage lines too; numbers with thousands separators ("5,700,000") are read right.
+- Carousel, "Minimize the previous client": the EVE clients get their window animations back also when the app exits by a crash or a Windows sign-out.
+- Settings: a scrolled page no longer draws the fit hint and the animation tiles over the hull.
+- Translations: "NO NPC", "VARIES" and the "Power display" header in all languages.
+- Thread safety in the PvP weapon groups and drone cycles.
+
 ## 1.8.1 — 2026-11-29
 
 PvP mode, the final release: everything in 1.8.0-beta below, and:

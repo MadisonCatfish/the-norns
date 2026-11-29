@@ -138,7 +138,7 @@ namespace TheNorns
                 int fitLines = Math.Max(1, (int)(inner.Height / tf.GetHeight(g)));   // whole lines only
                 var txt = has ? string.Join("\n", PvpFitText.Split('\n').Take(fitLines)) : L.T("Paste your fit here: EFT text.") + "\n" + L.T("In the game: Fitting → Export → Copy to clipboard.");
                 tf = TextFont(txt, U(7.2f));
-                var cl = g.Save(); g.SetClip(inner);
+                var cl = g.Save(); g.IntersectClip(inner);   // within the page's clip: scrolled up, the hint must not show on the hull
                 using (var b = new SolidBrush(has ? BodyTheme.Label : Color.FromArgb(110, BodyTheme.Ink))) g.DrawString(txt, tf, b, inner);
                 g.Restore(cl);
                 spots.Add(Tuple.Create("pvp:field", field));
