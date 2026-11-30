@@ -322,6 +322,7 @@ namespace TheNorns
         double Clock { get { return DemoClock ?? clock.Elapsed.TotalSeconds; } }
         Bitmap shell;   // the static body, drawn once per size
         bool shellTuned;   // the shell was drawn with TUNED on the band (Tune.cs)
+        float shellP = -1;   // the hull's point of the Extended / Compact switch the shell was drawn at
         bool shellPvp;     // the shell was drawn for PvP mode: no printed dot of the power display
         public DateTime? DemoNow;            // selftest: a fixed "now"
         public double? DemoSeconds;          // selftest: a fixed animation time
@@ -389,15 +390,74 @@ namespace TheNorns
         // damage display narrower without the faction's name, the Close key as tall as it, the top strip hugging them; the
         // bottom edge as thick as the sides; the ISK grid one row (each dot a column's average)
         public static bool Compact = AppSetting("compact") is bool && (bool)AppSetting("compact");
-        const float CompactStrip = 22, CompactH = 232.5f;
+        // hull B (owner, 30.11.2026; Figma section 11, frame 32:11418): the title band 8 px lower in Figma (6.4 here), square
+        // keys, the text logo THE NORNS in place of ノルン, the mini display with the NPC resists only; one centre line
+        // (y 15.1) for the logo, the lamp, the mini display and the keys
+        const float CompactStrip = 15.6f, CompactH = 226.1f, MidB = 15.1f;
         // PvP mode: always the compact hull (owner, 28.11.2026), its height follows the HUD's content (PvpHud.cs)
         bool CompactHull { get { return Compact || Pvp; } }
+        // the hull between Extended (0) and Compact (1): Compact flips at once (the screen's content takes the new layout,
+        // clipped by the moving glass), the hull's geometry follows in ModeS (owner, 30.11.2026: an animated switch)
+        float modeP = Compact ? 1 : 0, modeFrom, modeTo = Compact ? 1 : 0; double modeT0;
+        internal static float? DemoModeP;   // self-tests: a fixed point of the switch (the frame strip)
+        const double ModeS = 0.26;
+        float HullP { get { return Pvp ? 1 : modeP; } }
+        bool Morphing { get { return HullP > 0 && HullP < 1; } }
+        static float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+        static RectangleF Lerp(RectangleF a, RectangleF b, float t) { return new RectangleF(Lerp(a.X, b.X, t), Lerp(a.Y, b.Y, t), Lerp(a.Width, b.Width, t), Lerp(a.Height, b.Height, t)); }
+        static float Smooth(float x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+        static double EaseInOut(double x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.Pow(-2 * x + 2, 3) / 2; }
+        internal void SnapMode() { modeP = modeTo = Compact ? 1 : 0; }
+        void StepMode()
+        {
+            float target = Compact ? 1 : 0;
+            if (DemoModeP.HasValue) { modeP = DemoModeP.Value; return; }
+            if (modeP == target) { modeTo = target; return; }
+            if (Pvp || !AnimateUi) { modeP = modeTo = target; return; }
+            double now = Clock;
+            if (modeTo != target) { modeFrom = modeP; modeTo = target; modeT0 = now; }   // a new switch, or one turned back half way
+            double span = ModeS * Math.Abs(modeTo - modeFrom), x = span <= 0 ? 1 : Math.Min(1, (now - modeT0) / span);
+            modeP = x >= 1 ? target : (float)(modeFrom + (modeTo - modeFrom) * EaseInOut(x));
+        }
+        // Windows "Show animations" (SPI_GETCLIENTAREAANIMATION) off, Potato mode, the self-tests: no animation
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint ini);
+        static bool animOk = true; static int animAsked = int.MinValue;
+        internal static bool AnimateUi
+        {
+            get
+            {
+                if (Potato || SelfTesting) return false;
+                if (Environment.TickCount - animAsked > 2000 || animAsked == int.MinValue)
+                {
+                    animAsked = Environment.TickCount;
+                    try { bool on = true; if (SystemParametersInfo(0x1042, 0, ref on, 0)) animOk = on; } catch { animOk = true; }
+                }
+                return animOk;
+            }
+        }
+        // the keys' micro-animation: hover in ~100 ms, press in 80 ms, release in 120 ms (owner, 30.11.2026)
+        readonly float[] keyHv = new float[3], keyDn = new float[3]; double keyClock = -1;
+        static float StepTo(float cur, bool on, float up, float down, bool snap) { return snap ? (on ? 1 : 0) : on ? Math.Min(1, cur + up) : Math.Max(0, cur - down); }
+        void StepKeys()
+        {
+            double t = Clock; float dt = keyClock < 0 ? 1 : (float)Math.Max(0, t - keyClock); keyClock = t;
+            bool snap = !AnimateUi || DemoNow != null, mo = ModeUsable;
+            keyHv[0] = StepTo(keyHv[0], hoverClose || ShowHoverClose, dt / 0.1f, dt / 0.12f, snap);
+            keyHv[1] = StepTo(keyHv[1], hoverMin || ShowHoverMin, dt / 0.1f, dt / 0.12f, snap);
+            keyHv[2] = StepTo(keyHv[2], mo && (hoverMode || ShowHoverMode), dt / 0.1f, dt / 0.12f, snap);
+            keyDn[0] = StepTo(keyDn[0], downClose, dt / 0.08f, dt / 0.12f, snap);
+            keyDn[1] = StepTo(keyDn[1], downMin, dt / 0.08f, dt / 0.12f, snap);
+            keyDn[2] = StepTo(keyDn[2], mo && downMode, dt / 0.08f, dt / 0.12f, snap);
+        }
+        bool KeysMoving { get { for (int i = 0; i < 3; i++) if ((keyHv[i] > 0 && keyHv[i] < 1) || (keyDn[i] > 0 && keyDn[i] < 1)) return true; return false; } }
+        // 60 fps while something moves, the usual pace after
+        void PaceTimer() { int want = Visible && (Morphing || KeysMoving) ? 15 : Potato ? PotatoInterval : 40; if (timer.Interval != want) timer.Interval = want; }
         // the mode key works only where Compact changes the view (owner, 29.11.2026): not over the settings (they keep the
         // full height), not on the PvP screens with no mini view (the log pick, a past fight's recap, the ship database
         // loading). Off: a dim key, no hover, no click; the tray item greyed
         internal bool ModeUsable { get { return !settingsOpen && !(Pvp && (!PvpDb.Loaded || pvpView != null || PvpLogPilot() == null)); } }
-        float StripH { get { return CompactHull ? CompactStrip : Strip; } }
-        float BandH { get { return CompactHull ? Pad : Band; } }
+        float StripH { get { return Lerp(Strip, CompactStrip, HullP); } }
+        float BandH { get { return Lerp(Band, Pad, HullP); } }
         int DesiredWidth { get { return (int)Math.Round(U(W)); } }
         // compact: the settings need the full height, so the window grows while they are open
         int DesiredHeight
@@ -407,14 +467,24 @@ namespace TheNorns
                 if (settingsOpen) return (int)Math.Round(U(H));
                 // PvP: the HUD's height, never more than the screen's working area
             if (Pvp && pvpContentH > 0) return Math.Min(Screen.FromControl(this).WorkingArea.Height, PvpBodyH(pvpContentH));
-                return (int)Math.Round(U(CompactHull ? CompactH : H));
+                return (int)Math.Round(U(Lerp(H, CompactH, HullP)));
             }
         }
 
         RectangleF StripRect { get { return new RectangleF(U(Pad), U(Pad), U(W - 2 * Pad), U(StripH)); } }
         // right-aligned, right to left: Close (as tall as the power display, owner 27.10.2026), power display, printed dot
         // the key centred on the power display's glass and lip, 2 px lower than it (owner 27.10.2026)
-        RectangleF CloseRect { get { if (CompactHull) { var d = DamageRect; return new RectangleF(StripRect.Right - U(14.2f), d.Top, U(14.2f), d.Height + U(1.5f)); } var p = PowerRect; return new RectangleF(StripRect.Right - U(14.2f), p.Top - U(1), U(14.2f), p.Height + U(1.5f) + U(2)); } }
+        // hull B: a square key on the centre line (owner, 30.11.2026); the switch morphs the tall key into it
+        RectangleF CloseRect
+        {
+            get
+            {
+                float x = StripRect.Right - U(14.2f);
+                var tall = new RectangleF(x, U(Pad + (Strip - 28) / 2 - 1), U(14.2f), U(28 + 3.5f));
+                var square = new RectangleF(x, U(MidB - 7.1f), U(14.2f), U(14.2f));
+                return Lerp(tall, square, HullP);
+            }
+        }
         // the minimize and mode (compact / full) keys, as large as Close, in a row left of it: minimize > mode > close
         // (owner, 04.11.2026); only on the standalone body, like Close
         RectangleF ModeRect { get { if (!Standalone) return RectangleF.Empty; var c = CloseRect; c.Offset(-(c.Width + U(3)), 0); return c; } }
@@ -468,7 +538,7 @@ namespace TheNorns
                     UpdateTray();   // the tray icon's state and tip (Tray.cs)
                 }
                 else if (Pvp && replay == null && (now - lastPvpPoll).TotalMilliseconds >= PvpPollMs) { lastPvpPoll = now; PollLogs(now); }
-                if (!Visible) return;   // hidden in the tray: nothing to draw
+                if (!Visible) { PaceTimer(); return; }   // hidden in the tray: nothing to draw
                 // the glass light follows the mouse (polled, so it also follows while dragging)
                 var mp = PointToClient(Cursor.Position);
                 glare = GlassRect.Contains(mp) ? (Point?)mp : null;
@@ -711,6 +781,9 @@ namespace TheNorns
             if (!IsHandleCreated) return;
             // one frame buffer kept while the size holds (a new 1.3 MB bitmap 25 times a second before); every frame
             // starts with a full copy of the shell, so nothing of the frame before stays
+            StepMode();
+            if (!Pvp && (Width != DesiredWidth || Height != DesiredHeight)) Size = new Size(DesiredWidth, DesiredHeight);   // the switch: the top edge stays
+            PaceTimer();
             if (frame == null || frame.Size != Size) { if (frame != null) frame.Dispose(); frame = new Bitmap(Width, Height, PixelFormat.Format32bppArgb); }
             var bmp = DrawTo(frame);
             // PvP mode: the HUD's content sets the height; a new height is drawn again at once
@@ -721,7 +794,7 @@ namespace TheNorns
                 {
                     var area = PreviewArea;
                     var active = fleet.Clients.ActiveClient;
-                    fleet.Preview.Sync(this, area, Compact || Pvp || !FleetPreview ? IntPtr.Zero : fleet.Clients.Active, () => PowerLid(bmp, area, active == null ? null : active.Character));
+                    fleet.Preview.Sync(this, area, Compact || Pvp || Morphing || !FleetPreview ? IntPtr.Zero : fleet.Clients.Active, () => PowerLid(bmp, area, active == null ? null : active.Character));
                     SyncDock();   // the client squares right of the body (Dock.cs)
                 }
                 SyncPods();   // PvP mode: the EWAR pods beside the body (PvpPods.cs)
@@ -747,7 +820,8 @@ namespace TheNorns
         Bitmap DrawTo(Bitmap bmp)
         {
             bool tunedNow = Tune.Enabled && Tune.AnyChanged;   // the band's TUNED mark is part of the shell
-            if (shell == null || shell.Size != Size || tunedNow != shellTuned || Pvp != shellPvp) { if (shell != null) shell.Dispose(); shell = DrawShell(); shellTuned = tunedNow; shellPvp = Pvp; }
+            if (shell == null || shell.Size != Size || tunedNow != shellTuned || Pvp != shellPvp || HullP != shellP) { if (shell != null) shell.Dispose(); shell = DrawShell(); shellTuned = tunedNow; shellPvp = Pvp; shellP = HullP; }
+            StepKeys();
             var now = DemoNow ?? DateTime.UtcNow;
             using (var g = Graphics.FromImage(bmp))
             {
@@ -756,12 +830,13 @@ namespace TheNorns
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 bool following = DemoFollowing ?? tail.Following;
                 double secs = DemoSeconds ?? Clock;
+                PaintLogo(g, null);
                 PaintLamp(g, following, DemoNoClients ?? clients == 0, secs);
                 // PvP mode: the hull's top is the logo, the lamp and the keys only (owner, 28.11.2026)
                 if (!Pvp) PaintDamage(g);
                 PaintNameKey(g);
                 PaintHeat(g, now);
-                if (!Compact && !Pvp) PaintPower(g, following, DemoSeconds ?? AnimTime(now), DemoNoClients ?? clients == 0, secs);
+                if (!Pvp && HullP < 1) Faded(g, 1 - Smooth(HullP / 0.5f), gg => PaintPower(gg, following, DemoSeconds ?? AnimTime(now), DemoNoClients ?? clients == 0, secs));
                 PaintClose(g, hoverClose || ShowHoverClose, downClose);
                 PaintMinimize(g, hoverMin || ShowHoverMin, downMin);
                 PaintModeKey(g, hoverMode || ShowHoverMode, downMode);
@@ -797,30 +872,12 @@ namespace TheNorns
                         g.DrawPath(pen, ep);
                 }
 
-                // ノルン (the Norns) printed in white; the LOG lamp right of it is drawn per frame
-                var s = StripRect;
-                float x0 = U(Pad + 7);
-                var name = NamePath(U(9.5f));
-                if (name != null)
-                    using (name)
-                    {
-                        var nb0 = name.GetBounds();
-                        using (var m = new Matrix()) { m.Translate(x0 - nb0.X, s.Top + (s.Height - nb0.Height) / 2 - nb0.Y); name.Transform(m); }
-                        using (var nb = new SolidBrush(Color.FromArgb(244, 245, 247))) g.FillPath(nb, name);
-                        nameLeft = x0; nameRight = x0 + nb0.Width; nameMid = s.Top + s.Height / 2;
-                    }
-                else
-                    using (var jf = JapaneseFont(U(12.25f)))
-                    {
-                        var sz = g.MeasureString("ノルン", jf, 1000, StringFormat.GenericTypographic);
-                        Weighted(g, "ノルン", jf, Color.FromArgb(244, 245, 247), x0 - U(1), s.Top + (s.Height - sz.Height) / 2, U(0.55f));
-                        nameLeft = x0 - U(1); nameRight = x0 - U(1) + sz.Width; nameMid = s.Top + s.Height / 2;
-                    }
+                // the logo (ノルン or THE NORNS) and the LOG lamp are drawn per frame (PaintLogo): the switch moves them
 
                 // the printed dot left of the power display
                 var dc = DotCenter;
-                if (!Compact && !Pvp)
-                using (var b = new SolidBrush(Color.FromArgb(178, BodyTheme.Silk))) g.FillEllipse(b, dc.X - U(1.75f), dc.Y - U(1.75f), U(3.5f), U(3.5f));
+                if (!Pvp && HullP < 1)
+                using (var b = new SolidBrush(Color.FromArgb((int)(178 * (1 - HullP)), BodyTheme.Silk))) g.FillEllipse(b, dc.X - U(1.75f), dc.Y - U(1.75f), U(3.5f), U(3.5f));
 
                 // the screen sits in a recess: the hull's wall is in shadow at the top and catches light at the bottom lip
                 var cav = CavityRect;
@@ -848,7 +905,7 @@ namespace TheNorns
                 using (var gp = Round(GlassRect, 13)) using (var b = new SolidBrush(Color.Black)) g.FillPath(b, gp);
 
                 updateMark = RectangleF.Empty;
-                if (!CompactHull) PaintBand(g);
+                if (HullP < 1) Faded(g, 1 - HullP, PaintBand);
             }
             return bmp;
         }
@@ -998,9 +1055,81 @@ namespace TheNorns
             return new Font("Segoe UI", px, FontStyle.Bold, GraphicsUnit.Pixel);
         }
 
+        // the logo at the strip's left: ノルン on the Extended hull, the text THE NORNS on hull B (owner, 30.11.2026: Orbitron
+        // SemiBold 9.5 Figma px, #E6E6E6, letter spacing 0.6). The switch cross-fades them with a 2 px slide: the outgoing
+        // logo rises and fades in the first 60 %, the incoming one comes up from below in the last 60 %; the lamp moves
+        // with the logo's right end. c: the settings key's hover colour (PaintNameKey), null = the printed colours
+        GraphicsPath nornLogo, textLogo; float logoUnit = -1;
+        void LogoPaths()
+        {
+            float u = U(1);
+            if (u == logoUnit && textLogo != null) return;
+            if (nornLogo != null) nornLogo.Dispose(); if (textLogo != null) textLogo.Dispose();
+            nornLogo = NamePath(U(9.5f));
+            if (nornLogo == null)
+                using (var jf = JapaneseFont(U(12.25f))) { nornLogo = new GraphicsPath(); nornLogo.AddString("ノルン", jf.FontFamily, (int)FontStyle.Bold, jf.Size, PointF.Empty, StringFormat.GenericTypographic); }
+            textLogo = new GraphicsPath();
+            var f = NornsFonts.Screen(U(7.6f)); var sf = StringFormat.GenericTypographic; float x = 0, sp = U(0.48f);
+            using (var bmp = new Bitmap(1, 1)) using (var mg = Graphics.FromImage(bmp))
+                foreach (var ch in "THE NORNS")
+                {
+                    if (ch == ' ') { x += mg.MeasureString("n", f, 1000, sf).Width * 0.6f + sp; continue; }
+                    textLogo.AddString(ch.ToString(), f.FontFamily, (int)FontStyle.Regular, f.Size, new PointF(x, 0), sf);
+                    x += mg.MeasureString(ch.ToString(), f, 1000, sf).Width + sp;
+                }
+            foreach (var p in new[] { nornLogo, textLogo })
+            {
+                var b = p.GetBounds();
+                using (var m = new Matrix()) { m.Translate(-b.X, -b.Y); p.Transform(m); }
+            }
+            logoUnit = u;
+        }
+        void PaintLogo(Graphics g, Color? c)
+        {
+            LogoPaths();
+            float p = HullP, x0 = U(Pad + 7);
+            float mid = U(Lerp(Pad + Strip / 2, MidB, p));
+            var nb = nornLogo.GetBounds(); var tb = textLogo.GetBounds();
+            // the lamp leaves ノルン while it fades and stands at the text's end before the text comes in
+            nameLeft = x0; nameRight = x0 + Lerp(nb.Width, tb.Width, Smooth(p / 0.45f)); nameMid = mid;
+            float aN = 1 - Smooth(p / 0.6f), aT = Smooth((p - 0.4f) / 0.6f);
+            Action<GraphicsPath, RectangleF, float, float, Color, float> draw = (path, b, a, dy, col, weight) =>
+            {
+                if (a <= 0.004f) return;
+                var st = g.Save();
+                g.TranslateTransform(x0, mid - b.Height / 2 + dy);
+                using (var br = new SolidBrush(Color.FromArgb((int)(a * col.A), col))) g.FillPath(br, path);
+                // SemiBold: GDI+ reaches only the variable font's default weight, so the outline is stroked a little
+                if (weight > 0) using (var pen = new Pen(Color.FromArgb((int)(a * col.A), col), weight) { LineJoin = LineJoin.Round }) g.DrawPath(pen, path);
+                g.Restore(st);
+            };
+            draw(nornLogo, nb, aN, -U(2) * (1 - aN), c ?? Color.FromArgb(244, 245, 247), 0);
+            draw(textLogo, tb, aT, U(2) * (1 - aT), c ?? Color.FromArgb(230, 230, 230), U(0.3f));
+        }
+
+        // a part drawn at a part of its opacity (the switch fades the Extended-only parts: power display, band)
+        void Faded(Graphics g, float a, Action<Graphics> paint)
+        {
+            if (a >= 0.999f) { paint(g); return; }
+            if (a <= 0.004f) return;
+            using (var layer = new Bitmap(Width, Height, PixelFormat.Format32bppPArgb))
+            {
+                using (var lg = Graphics.FromImage(layer))
+                {
+                    lg.SmoothingMode = g.SmoothingMode; lg.TextRenderingHint = g.TextRenderingHint; lg.PixelOffsetMode = g.PixelOffsetMode;
+                    paint(lg);
+                }
+                using (var ia = new ImageAttributes())
+                {
+                    ia.SetColorMatrix(new ColorMatrix { Matrix33 = a });
+                    g.DrawImage(layer, new Rectangle(0, 0, Width, Height), 0, 0, Width, Height, GraphicsUnit.Pixel, ia);
+                }
+            }
+        }
+
         void PaintLamp(Graphics g, bool following, bool noClients, double secs)
         {
-            float d = U(6.825f), x = nameRight + U(6), y = nameMid - d / 2;
+            float d = U(6.825f), x = nameRight + U(Lerp(6, 5.6f, HullP)), y = nameMid - d / 2;
             if (noClients) { PaintAlarmLamp(g, x, y, d, secs); return; }
             double level = following ? 1 : 0.25 + 0.75 * Math.Max(0, Math.Sin(secs * Math.PI / 1.2));
             var a = BodyTheme.Accent;
@@ -1307,14 +1436,14 @@ namespace TheNorns
         void PaintClose(Graphics g, bool hover, bool down)
         {
             if (!Standalone) return;
-            CloseKey(g, CloseRect, hover, down, U(1));
+            KeyAt(g, CloseRect, keyHv[0], keyDn[0], U(1), AlarmRed, MaterialIcon.Close);
         }
 
         // Minimize: the same key, the dread tone under the mouse (owner, 04.11.2026: a yellow; 1.5.2: the one yellow)
         void PaintMinimize(Graphics g, bool hover, bool down)
         {
             if (!Standalone) return;
-            Key(g, MinRect, hover, down, U(1), MinYellow, MaterialIcon.Remove);
+            KeyAt(g, MinRect, keyHv[1], keyDn[1], U(1), MinYellow, MaterialIcon.Remove);
         }
         internal static readonly Color MinYellow = BodyTheme.Dread;
         // the mode key (compact / full): green under the mouse, the same tone (owner, 04.11.2026)
@@ -1322,7 +1451,7 @@ namespace TheNorns
         {
             if (!Standalone) return;
             bool on = ModeUsable;
-            Key(g, ModeRect, on && hover, on && down, U(1), ModeGreen, Compact ? MaterialIcon.UnfoldMore : MaterialIcon.UnfoldLess, !on);
+            KeyAt(g, ModeRect, on ? keyHv[2] : 0, on ? keyDn[2] : 0, U(1), ModeGreen, Compact ? MaterialIcon.UnfoldMore : MaterialIcon.UnfoldLess, !on);
         }
         internal static readonly Color ModeGreen = Color.FromArgb(86, 168, 56);   // softer and darker, a touch of yellow (owner, 04.11.2026)
 
@@ -1330,7 +1459,10 @@ namespace TheNorns
         internal static void CloseKey(Graphics g, RectangleF r, bool hover, bool down, float u) { Key(g, r, hover, down, u, AlarmRed, MaterialIcon.Close); }
         static readonly Color KeyMark = Color.FromArgb(150, BodyTheme.KeyRim);   // the mark on the key's face: dark, so it reads on the pale face and on the lit one
         // off: the disabled state (a dark face, a faint mark; the caller gives no hover and no down)
-        internal static void Key(Graphics g, RectangleF r, bool hover, bool down, float u, Color hot, string icon, bool off = false)
+        internal static void Key(Graphics g, RectangleF r, bool hover, bool down, float u, Color hot, string icon, bool off = false) { KeyAt(g, r, hover ? 1 : 0, down ? 1 : 0, u, hot, icon, off); }
+        // hl, dl: how far the key is under the mouse and pressed, 0..1 (the main body's keys ease in and out, StepKeys);
+        // pressed, the face sinks half a px and draws in by a third of a px a side (owner, 30.11.2026: a micro-animation)
+        internal static void KeyAt(Graphics g, RectangleF r, float hl, float dl, float u, Color hot, string icon, bool off = false)
         {
             var pressed = Mix(hot, Color.Black, 0.36);
             Func<RectangleF, float, GraphicsPath> round = (rr, lr) => Theme.Round(rr, u * lr * 0.6f, 0.6f);
@@ -1341,8 +1473,8 @@ namespace TheNorns
                 using (var pen = new Pen(Color.FromArgb(30, 255, 255, 255), 1f)) g.DrawPath(pen, cp);
             }
             var face = RectangleF.Inflate(r, -2 * u, -2 * u);
-            if (down) face.Offset(0, 0.5f * u);
-            var c = off ? Color.FromArgb(78, 80, 85) : down ? pressed : hover ? hot : Color.FromArgb(150, 154, 162);
+            if (dl > 0) { face.Inflate(-0.35f * u * dl, -0.35f * u * dl); face.Offset(0, 0.5f * u * dl); }
+            var c = off ? Color.FromArgb(78, 80, 85) : Mix(Mix(Color.FromArgb(150, 154, 162), hot, hl), pressed, dl);
             using (var fp = round(face, 3.5f))
             {
                 using (var b = new SolidBrush(c)) g.FillPath(b, fp);
@@ -1422,11 +1554,13 @@ namespace TheNorns
         {
             get
             {
-                // compact: left of the Close key, narrower, as tall as the faction's damage row
-                if (CompactHull) { var s = StripRect; float h = U(17); return new RectangleF(s.Right - KeysW - U(5) - U(56), s.Top + (s.Height - h) / 2, U(56), h); }
+                // hull B (owner, 30.11.2026): 68 wide (85 Figma px), 8 left of the first key, on the centre line
+                var mini = new RectangleF(StripRect.Right - KeysW - U(8) - U(68), U(MidB - 8.5f), U(68), U(17));
+                if (HullP >= 1) return mini;
                 // right-aligned to the printed dot, as far from it as the power display on its other side (owner 27.10.2026)
                 var p = PowerRect; float right = DotCenter.X - (p.Left - DotCenter.X), minLeft = nameRight + U(6) + U(6.825f) + U(9);
-                return RectangleF.FromLTRB(Math.Max(minLeft, right - U(74)), p.Top, right, p.Bottom);
+                var full = RectangleF.FromLTRB(Math.Max(minLeft, right - U(74)), p.Top, right, p.Bottom);
+                return Lerp(full, mini, HullP);
             }
         }
 
@@ -1487,26 +1621,34 @@ namespace TheNorns
                 using (var pen = new Pen(Color.FromArgb(28, 29, 32), U(1))) g.DrawPath(pen, fp);
                 using (var pen = new Pen(Color.FromArgb(15, 255, 255, 255), 1f)) g.DrawPath(pen, fp);
             }
+            // the switch: the content fades out to the half way point and in with the other layout after it
+            bool mini = HullP >= 0.5f; float morphA = Morphing ? Math.Abs(2 * HullP - 1) : 1;
+            var clip = g.Save(); g.IntersectClip(r);
+            try { PaintDamageContent(g, r, mini, morphA); } finally { g.Restore(clip); }
+        }
+        void PaintDamageContent(Graphics g, RectangleF r, bool mini, float morphA)
+        {
             var faction = stats.DetectedFaction;
             double t = Clock;
             if (faction != damageFaction) { damageFaction = faction; damageSince = t; }
             if (string.IsNullOrEmpty(faction))
             {
-                using (var b = new SolidBrush(Color.FromArgb(70, BodyTheme.Ink))) Centered(g, L.T("NO NPC"), NornsFonts.Body(U(5.5f)), b, r);
+                using (var b = new SolidBrush(Color.FromArgb((int)(70 * morphA), BodyTheme.Ink))) Centered(g, L.T("NO NPC"), NornsFonts.Body(U(5.5f)), b, r);
                 return;
             }
             double a = DemoDamageSettled && DemoNow != null ? 1 : Math.Min(1, (t - damageSince) / 0.9);
-            a = a * a * (3 - 2 * a);   // a smooth fade in
+            a = a * a * (3 - 2 * a) * morphA;   // a smooth fade in
             float pad = U(4);
             var nf = NornsFonts.Body(U(5.5f) + K);   // 1 px larger and 2 px lower (owner, 27.10.2026)
-            if (!Compact)
+            if (!mini)
             using (var b = new SolidBrush(Color.FromArgb((int)(a * 230), Mix(FactionColor(faction), BodyTheme.Ink, 0.35))))
                 g.DrawString(faction.ToUpperInvariant(), nf, b, new RectangleF(r.Left + pad, r.Top + U(3) + 2 * K, r.Width - 2 * pad, nf.GetHeight(g) + U(1)),
                     new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
             Tuple<Dmg, int>[] dealt;
             DamageDealt.TryGetValue(faction, out dealt);
-            var row = Compact ? RectangleF.FromLTRB(r.Left + U(3), r.Top, r.Right - U(3), r.Bottom) : RectangleF.FromLTRB(r.Left + pad, r.Top + U(12), r.Right - pad, r.Bottom - U(3));
-            var vf = NornsFonts.Screen(U(6.5f));
+            // hull B: the resists only, 12 Figma px of air at each end (owner, 30.11.2026)
+            var row = mini ? RectangleF.FromLTRB(r.Left + U(9.6f), r.Top, r.Right - U(9.6f), r.Bottom) : RectangleF.FromLTRB(r.Left + pad, r.Top + U(12), r.Right - pad, r.Bottom - U(3));
+            var vf = NornsFonts.Screen(U(mini ? 7.5f : 6.5f));
             if (dealt == null && DamageDealt.ContainsKey(faction))
             {
                 // omni: the four icons side by side
@@ -1522,7 +1664,7 @@ namespace TheNorns
                 return;
             }
             // icon + share for each type, the cells spread across the glass
-            float cell = row.Width / dealt.Length, isz = U(8);
+            float cell = row.Width / dealt.Length, isz = U(mini ? 7 : 8);
             for (int i = 0; i < dealt.Length; i++)
             {
                 var d = dealt[i];
@@ -2150,7 +2292,7 @@ namespace TheNorns
         // --selftest-dps <dir>: the parser on sample log lines, the smartbomb module count, and the window drawn with
         // made-up combat for 3, 5 and 8 pilots plus its states
         // self-test: the body in compact or full mode, resized and its shell redrawn
-        static void TestCompact(DpsForm f, bool on) { Compact = on; f.Size = new Size(f.DesiredWidth, f.DesiredHeight); if (f.shell != null) { f.shell.Dispose(); f.shell = null; } }
+        static void TestCompact(DpsForm f, bool on) { Compact = on; f.SnapMode(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight); if (f.shell != null) { f.shell.Dispose(); f.shell = null; } }
 
         public static void SelfTest(string dir)
         {
@@ -2267,6 +2409,41 @@ namespace TheNorns
                 save(f, "dps_compact.png");
                 f.ShowHoverMode = true; save(f, "dps_compact_hover_mode.png"); f.ShowHoverMode = false;
                 f.DemoSettings(true, null, false, "general"); save(f, "dps_compact_general.png"); f.DemoSettings(false, null, false);
+                {
+                    // hull B (owner, 30.11.2026): the height, the square keys on one centre line with the mini display
+                    var hb = Path.Combine(dir, "dps_compact_hull_b.txt");
+                    var ck = f.CloseRect; var dr = f.DamageRect;
+                    File.WriteAllText(hb, "height " + f.Height + " = " + (int)Math.Round(f.U(CompactH)) + ": " + (f.Height == (int)Math.Round(f.U(CompactH)) ? "PASS" : "FAIL") + "\r\n");
+                    File.AppendAllText(hb, "keys square: " + (Math.Abs(ck.Width - ck.Height) < 0.01f ? "PASS" : "FAIL") + "\r\n");
+                    File.AppendAllText(hb, "one centre line (keys, mini display): " + (Math.Abs((ck.Top + ck.Height / 2) - (dr.Top + dr.Height / 2)) < f.U(0.5f) ? "PASS" : "FAIL") + "\r\n");
+                    File.AppendAllText(hb, "8 px from the mini display to the first key: " + (Math.Abs(f.MinRect.Left - dr.Right - f.U(8)) < f.U(0.1f) ? "PASS" : "FAIL") + "\r\n");
+                }
+                // the switch as a frame strip: Extended -> Compact (top row) and back (bottom row), at 0, 25, 50, 75, 100 %
+                {
+                    var frames = new List<Bitmap>();
+                    foreach (bool toCompact in new[] { true, false })
+                        foreach (float k in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+                        {
+                            Compact = toCompact; DemoModeP = toCompact ? k : 1 - k;
+                            f.StepMode(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                            frames.Add(f.Draw());
+                        }
+                    DemoModeP = null;
+                    int fw = frames[0].Width, fh = frames.Max(b => b.Height), gap = 12;
+                    using (var strip = new Bitmap(5 * fw + 6 * gap, 2 * fh + 3 * gap, PixelFormat.Format32bppArgb))
+                    {
+                        using (var sg = Graphics.FromImage(strip))
+                        {
+                            sg.Clear(Color.FromArgb(40, 42, 46));
+                            for (int i = 0; i < frames.Count; i++) sg.DrawImageUnscaled(frames[i], gap + (i % 5) * (fw + gap), gap + (i / 5) * (fh + gap));
+                        }
+                        strip.Save(Path.Combine(dir, "dps_compact_switch_strip.png"), ImageFormat.Png);
+                    }
+                    foreach (var b in frames) b.Dispose();
+                    Compact = true; f.SnapMode(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                    // no NPC on grid: NO NPC in the mini display
+                    var keepFaction = f.Stats.DetectedFaction; f.Stats.DetectedFaction = null; save(f, "dps_compact_no_npc.png"); f.Stats.DetectedFaction = keepFaction;
+                }
                 TestCompact(f, false);
                 // the mode key (owner, 29.11.2026): on where Compact changes the view, off (dim, no click) over the settings
                 {

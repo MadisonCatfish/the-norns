@@ -154,7 +154,7 @@ namespace TheNorns
                     break;
                 case "compact":
                     // Compact mode: the smaller body keeps the key numbers (no power display, narrow damage display)
-                    Compact = true; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                    Compact = true; f.SnapMode(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                     if (f.shell != null) { f.shell.Dispose(); f.shell = null; }
                     r.Site(Five, 16, 40, 16);
                     r.Spawn(3.5, "Shadow Serpentis Vice Admiral", 3);
