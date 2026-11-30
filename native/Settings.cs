@@ -679,15 +679,7 @@ namespace TheNorns
             bool on = hoverName || ShowHoverName || settingsOpen;
             if (!on) return;
             var c = settingsOpen && !(hoverName || ShowHoverName) ? Color.FromArgb(150, BodyTheme.Accent) : BodyTheme.Accent;
-            var s = StripRect;
-            var name = NamePath(U(9.5f));
-            if (name == null) return;
-            using (name)
-            {
-                var nb0 = name.GetBounds();
-                using (var m = new Matrix()) { m.Translate(U(Pad + 7) - nb0.X, s.Top + (s.Height - nb0.Height) / 2 - nb0.Y); name.Transform(m); }
-                using (var b = new SolidBrush(c)) g.FillPath(b, name);
-            }
+            PaintLogo(g, c);   // ノルン or THE NORNS, whichever the hull shows (Body.cs)
         }
 
         // Ukrainian titles: Orbitron has no Cyrillic (Loc.cs)

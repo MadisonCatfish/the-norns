@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.3 — 2026-11-30
+
+A new look for Compact mode, and an animated switch between Full and Compact.
+
+- Compact mode (and PvP mode, which uses the compact body): a lower title band, so the body is shorter. The three keys are square. The logo is the text THE NORNS, with the LOG lamp beside it. The NPC damage display is wider and shows only the NPC damage types and their share (NO NPC when no NPC is on grid). Logo, lamp, damage display and keys are on one line.
+- Full ↔ Compact is animated (about a quarter of a second): the body grows or shrinks from its top edge, the keys change shape, the logo changes between the Japanese name and THE NORNS, and the power display and the bottom band fade.
+- The keys (minimize, mode, close) light up and press with a short animation.
+- No animation when Windows "Show animations" is off, and in Potato mode.
+
 ## 1.8.2 — 2026-11-29
 
 A hotfix after an external code review of 1.8.1.
