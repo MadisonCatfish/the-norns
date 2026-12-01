@@ -419,10 +419,12 @@ namespace TheNorns
             if (rec == null || table != "drones") return null;
             string size = rec.ContainsKey("fighter") ? "fighter" : rec.ContainsKey("cls") ? Convert.ToString(rec["cls"]) : null;
             if (size == null) return null;
-            var dmg = PvpDb.Nums(rec.ContainsKey("dmg") ? rec["dmg"] : null);
+            // fighters: the main attack's damage, else the missile ability's (light fighters Equite / Locust / Satyr / Gram
+            // have only that one). Mutated drones: the size only, no damage type (the DB: cls, "mutated")
+            var dmg = PvpDb.Nums(rec.ContainsKey("dmg") ? rec["dmg"] : rec.ContainsKey("dmg2") ? rec["dmg2"] : null);
             int top = -1;
             if (dmg != null) for (int k = 0; k < 4 && k < dmg.Length; k++) if (dmg[k] > 0 && (top < 0 || dmg[k] > dmg[top])) top = k;
-            return "drone:" + size + ":" + top;
+            return "drone:" + size + ":" + top + (rec.ContainsKey("mutated") ? ":mutated" : "");
         }
         public List<Tuple<string, int, int>> Pods(DateTime now)
         {

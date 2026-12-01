@@ -3104,13 +3104,23 @@ namespace TheNorns
                         f.DemoPods = many; using (var bm = f.DrawWithPods()) bm.Save(Path.Combine(dir, "dps_pvp_minipods_" + side + ".png"), ImageFormat.Png); f.DemoPods = null;
                     }
                     // drone pods (owner, 30.11.2026): enemy drones on me by size, beside the EWAR pods
-                    var drones = new List<Tuple<string, int, int>> { Tuple.Create("point", 1, 1), Tuple.Create("neut", 3, 2), Tuple.Create("drone:light:1", 5, 0), Tuple.Create("drone:medium:2", 3, 0), Tuple.Create("drone:heavy:0", 2, 0), Tuple.Create("drone:sentry:3", 3, 0), Tuple.Create("drone:fighter:-1", 6, 0) };
+                    var drones = new List<Tuple<string, int, int>> { Tuple.Create("point", 1, 1), Tuple.Create("neut", 3, 2), Tuple.Create("drone:light:1", 5, 0), Tuple.Create("drone:medium:2", 3, 0), Tuple.Create("drone:heavy:0", 2, 0), Tuple.Create("drone:sentry:3", 3, 0), Tuple.Create("drone:fighter:-1", 6, 0), Tuple.Create("drone:medium:-1:mutated", 4, 0) };
                     foreach (var side in new[] { "left", "right", "top" })
                     {
                         PvpPodSide = side; f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                         f.DemoPods = drones; using (var bm = f.DrawWithPods()) bm.Save(Path.Combine(dir, "dps_pvp_dronepods_" + side + ".png"), ImageFormat.Png); f.DemoPods = null;
                     }
-                    File.WriteAllText(Path.Combine(dir, "dps_pvp_dronepods.txt"), "Hobgoblin II: " + PvpFight.DroneKind("Hobgoblin II") + (PvpFight.DroneKind("Hobgoblin II") == "drone:light:1" ? " PASS" : " FAIL") + "\r\nGarde II: " + PvpFight.DroneKind("Garde II") + (PvpFight.DroneKind("Garde II") == "drone:sentry:1" ? " PASS" : " FAIL") + "\r\nTemplar I: " + PvpFight.DroneKind("Templar I") + (PvpFight.DroneKind("Templar I") == "drone:fighter:0" ? " PASS" : " FAIL") + "\r\nWarrior II (web drone, no damage): " + (PvpFight.DroneKind("Stasis Webifier Drone") ?? "none") + "\r\n");
+                    // the drone kinds from the DB: T2, sentry, fighter, a light fighter with only the missile ability (Equite II),
+                    // the 4 mutated drones (owner, 01.12.2026: size, no damage type), a drone with no damage (no pod)
+                    var dk = new StringBuilder();
+                    foreach (var c in new[] { new[] { "Hobgoblin II", "drone:light:1" }, new[] { "Garde II", "drone:sentry:1" }, new[] { "Templar I", "drone:fighter:0" },
+                        new[] { "Equite II", "drone:fighter:0" }, new[] { "Light Mutated Drone", "drone:light:-1:mutated" }, new[] { "Medium Mutated Drone", "drone:medium:-1:mutated" },
+                        new[] { "Heavy Mutated Drone", "drone:heavy:-1:mutated" }, new[] { "Sentry Mutated Drone", "drone:sentry:-1:mutated" }, new[] { "Stasis Webifier Drone", null } })
+                    {
+                        var got = PvpFight.DroneKind(c[0]);
+                        dk.AppendLine(c[0] + ": " + (got ?? "none") + (got == c[1] ? " PASS" : " FAIL"));
+                    }
+                    File.WriteAllText(Path.Combine(dir, "dps_pvp_dronepods.txt"), dk.ToString());
                     PvpPodSide = "left";
                     PvpDronesBar = keepDronesBar; PvpFightRecap = keepRecapCard; PvpPodSide = keepPodSide; PvpMyShip = keepMyShip;
                     f.DemoPvpLogs = null; f.pvpPilot = null; f.pvpFight.Clear(); f.DemoNow = keepNow;
