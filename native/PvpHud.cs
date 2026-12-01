@@ -405,11 +405,25 @@ namespace TheNorns
 
         // EWAR pods: the enemy modules on me (Figma 10). Only what the client writes to the log: scram, point, neut, nos.
         // Web, ECM, damp, TD and TP are not in the log (owner's logs 28.11.2026, both sides of a webbed fight): no pod.
-        // Neut / nos: N = the modules (pilot and module) in the last PodS. Scram / point: N = the pilots. Item3: the pilots
-        // (the mini pod beside the pod, owner 28.11.2026). The client writes
+        // Neut / nos: N = the modules (pilot and module) in the last PodS. Scram / point: N = the pilots (the log has
+        // one line per pilot's module). N shows in the mini pod (owner, 01.12.2026); Item3, the pilots, is not shown. The client writes
         // the line once at the module's start (14:10:08, then 14:11:53 for one point), so the pod stays while that pilot
         // still acts on me (a hit, a neut, a nos, a tackle line) in the last PodS
         public static readonly string[] PodKinds = { "scram", "point", "neut", "nos" };
+        // a drone's pod kind: "drone:<size>:<damage type>" from the DB - size: cls (light, medium, heavy, sentry) or
+        // fighter; damage type: the largest of EM, thermal, kinetic, explosive (0..3), -1 none in the DB; null = a drone
+        // that deals no damage of its own
+        public static string DroneKind(string name)
+        {
+            string table; var rec = PvpDb.Find(name, out table);
+            if (rec == null || table != "drones") return null;
+            string size = rec.ContainsKey("fighter") ? "fighter" : rec.ContainsKey("cls") ? Convert.ToString(rec["cls"]) : null;
+            if (size == null) return null;
+            var dmg = PvpDb.Nums(rec.ContainsKey("dmg") ? rec["dmg"] : null);
+            int top = -1;
+            if (dmg != null) for (int k = 0; k < 4 && k < dmg.Length; k++) if (dmg[k] > 0 && (top < 0 || dmg[k] > dmg[top])) top = k;
+            return "drone:" + size + ":" + top;
+        }
         public List<Tuple<string, int, int>> Pods(DateTime now)
         {
             var r = new List<Tuple<string, int, int>>();
@@ -430,6 +444,10 @@ namespace TheNorns
                 }
                 if (n > 0) r.Add(Tuple.Create(k, n, pilots));
             }
+            // enemy drones and fighters hitting me (owner, 30.11.2026): one pod per size and damage type, the drones now (in
+            // the mini pod)
+            foreach (var g in Drones(now, false).Where(d => d.Active && d.Now > 0).GroupBy(d => DroneKind(d.Name)).Where(g => g.Key != null))
+                r.Add(Tuple.Create(g.Key, g.Sum(d => d.Now), 0));
             return r;
         }
 
