@@ -412,6 +412,20 @@ def main():
             continue
         keep.add(k)
 
+    # mutated drones (owner, 01.12.2026): a mutaplasmid makes a "<Size> Mutated Drone" from a drone of one size. The
+    # result type has no damage of its own in the SDE, so it takes the size its source drones share; no damage type (the
+    # sources mix EM, thermal, kinetic, explosive). dynamicitemattributes: mutaplasmid -> applicable types -> result type.
+    for mp in load(sde, "dynamicitemattributes.*.json").values():
+        for iom in mp.get("inputOutputMapping", []):
+            res = str(iom.get("resultingType"))
+            if res not in drones or "cls" in drones[res]:
+                continue
+            sizes = {drones[str(a)].get("cls") for a in iom.get("applicableTypes", []) if str(a) in drones}
+            sizes.discard(None)
+            if len(sizes) == 1:
+                drones[res]["cls"] = sizes.pop()
+                drones[res]["mutated"] = True
+
     # one name can belong to several types: keep a fixed priority (what a log line most likely
     # means), then the lowest typeID, so every build gives the same map
     prio = {}

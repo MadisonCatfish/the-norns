@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.4 — 2026-12-01
+
+PvP mode: enemy drones and fighters on you get pods.
+
+- Drone pods: the enemy drones and fighters that hit your ship, one pod per size and damage type. The pod shows the drone's size (LIGHT, MEDIUM, HEAVY, SENTRY, FIGHTER) with our own drone icon of that size, in the colour of its damage type (EM, thermal, kinetic, explosive).
+- Mutated drones (Light, Medium, Heavy, Sentry Mutated Drone): their damage type is not known, so they get their own cracked icon in a red-black lava that flows (still when Windows "Show animations" is off, and in Potato mode).
+- Mini pods: every pod now has a mini pod beside it with the count: the EWAR modules of that kind on you (scram, point, neut, nos), or the drones of that size. The pod itself shows only the icon and the name. The number of pilots is no longer shown.
+- With Carousel on, its client squares are always the first row by the hull and the pods the next one, on the same side; the pods no longer move when the squares come or go.
+- Light fighters (Equite, Locust, Satyr, Gram) get their damage type from their missile ability.
+
 ## 1.8.3 — 2026-11-30
 
 A new look for Compact mode, and an animated switch between Full and Compact.

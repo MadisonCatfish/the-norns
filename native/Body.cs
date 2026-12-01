@@ -2411,12 +2411,15 @@ namespace TheNorns
                 f.DemoSettings(true, null, false, "general"); save(f, "dps_compact_general.png"); f.DemoSettings(false, null, false);
                 {
                     // hull B (owner, 30.11.2026): the height, the square keys on one centre line with the mini display
+                    // the Standard body: the owner's saved mode may be PvP, whose height follows its content
+                    bool keepPvpB = Pvp; Pvp = false; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                     var hb = Path.Combine(dir, "dps_compact_hull_b.txt");
                     var ck = f.CloseRect; var dr = f.DamageRect;
                     File.WriteAllText(hb, "height " + f.Height + " = " + (int)Math.Round(f.U(CompactH)) + ": " + (f.Height == (int)Math.Round(f.U(CompactH)) ? "PASS" : "FAIL") + "\r\n");
                     File.AppendAllText(hb, "keys square: " + (Math.Abs(ck.Width - ck.Height) < 0.01f ? "PASS" : "FAIL") + "\r\n");
                     File.AppendAllText(hb, "one centre line (keys, mini display): " + (Math.Abs((ck.Top + ck.Height / 2) - (dr.Top + dr.Height / 2)) < f.U(0.5f) ? "PASS" : "FAIL") + "\r\n");
                     File.AppendAllText(hb, "8 px from the mini display to the first key: " + (Math.Abs(f.MinRect.Left - dr.Right - f.U(8)) < f.U(0.1f) ? "PASS" : "FAIL") + "\r\n");
+                    Pvp = keepPvpB; f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                 }
                 // the switch as a frame strip: Extended -> Compact (top row) and back (bottom row), at 0, 25, 50, 75, 100 %
                 {
@@ -2760,8 +2763,11 @@ namespace TheNorns
                     f.DemoPvpLines("Pilot-D", upTo(dictor, "19:47:53")); atDay(11, 27, "19:47:53"); podSave("dps_pvp_sabre_pods.png");
                     PvpPodSide = "right"; podSave("dps_pvp_sabre_pods_right.png");
                     PvpPodSide = "top"; podSave("dps_pvp_sabre_pods_top.png");
+                    // Carousel on: its squares are the first row by the hull, the pods the next one (owner, 30.11.2026), on every side
                     PvpPodSide = "left"; f.DemoDock = new List<string> { "Pilot-D", "Pilot-2", "Pilot-3" }; f.DemoDockActive = 0; DockSide = "left"; podSave("dps_pvp_sabre_pods_dock.png");
-                    f.DemoDock = null; DockSide = "right";
+                    PvpPodSide = "right"; DockSide = "right"; podSave("dps_pvp_sabre_pods_dock_right.png");
+                    PvpPodSide = "top"; DockSide = "top"; podSave("dps_pvp_sabre_pods_dock_top.png");
+                    PvpPodSide = "left"; f.DemoDock = null; DockSide = "right";
                     f.DemoPvpLines("Pilot-D", upTo(dictor, "19:48:35")); atDay(11, 27, "19:48:35"); podSave("dps_pvp_sabre_capdry.png");
                     // the recap: 25 s after the last line
                     f.DemoPvpLines("Pilot-D", dictor); atDay(11, 27, "19:51:40"); f.DemoAtRecap(); pvpSave("dps_pvp_recap_sabre.png");
@@ -3090,13 +3096,31 @@ namespace TheNorns
                     TestCompact(f, true); pvpSave("dps_pvp_cap_empty_mini.png"); TestCompact(f, false);
                     f.DemoPvpLines("Pilot-K", capLines); atDay(11, 28, "14:10:44"); podSave("dps_pvp_cap_dry.png");
                     f.DemoPvp(""); f.pvpPilot = null; f.DemoPvpLines("Pilot-K", capLines.Where(l => string.CompareOrdinal(l, "[ 2026.11.28 14:10:20") < 0)); atDay(11, 28, "14:10:20"); podSave("dps_pvp_cap_nofit.png");
-                    // mini pods (owner, 28.11.2026): the pilots beside a pod; point by 2 pilots, 3 neuts of 2 pilots, 1 nos
+                    // mini pods (owner, 01.12.2026): always, ×N modules beside a pod with its icon and group; point ×2, neut ×3, nos ×1
                     var many = new List<Tuple<string, int, int>> { Tuple.Create("point", 2, 2), Tuple.Create("neut", 3, 2), Tuple.Create("nos", 1, 1) };
                     foreach (var side in new[] { "left", "right", "top" })
                     {
                         PvpPodSide = side; f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
                         f.DemoPods = many; using (var bm = f.DrawWithPods()) bm.Save(Path.Combine(dir, "dps_pvp_minipods_" + side + ".png"), ImageFormat.Png); f.DemoPods = null;
                     }
+                    // drone pods (owner, 30.11.2026): enemy drones on me by size, beside the EWAR pods
+                    var drones = new List<Tuple<string, int, int>> { Tuple.Create("point", 1, 1), Tuple.Create("neut", 3, 2), Tuple.Create("drone:light:1", 5, 0), Tuple.Create("drone:medium:2", 3, 0), Tuple.Create("drone:heavy:0", 2, 0), Tuple.Create("drone:sentry:3", 3, 0), Tuple.Create("drone:fighter:-1", 6, 0), Tuple.Create("drone:medium:-1:mutated", 4, 0) };
+                    foreach (var side in new[] { "left", "right", "top" })
+                    {
+                        PvpPodSide = side; f.Draw().Dispose(); f.Size = new Size(f.DesiredWidth, f.DesiredHeight);
+                        f.DemoPods = drones; using (var bm = f.DrawWithPods()) bm.Save(Path.Combine(dir, "dps_pvp_dronepods_" + side + ".png"), ImageFormat.Png); f.DemoPods = null;
+                    }
+                    // the drone kinds from the DB: T2, sentry, fighter, a light fighter with only the missile ability (Equite II),
+                    // the 4 mutated drones (owner, 01.12.2026: size, no damage type), a drone with no damage (no pod)
+                    var dk = new StringBuilder();
+                    foreach (var c in new[] { new[] { "Hobgoblin II", "drone:light:1" }, new[] { "Garde II", "drone:sentry:1" }, new[] { "Templar I", "drone:fighter:0" },
+                        new[] { "Equite II", "drone:fighter:0" }, new[] { "Light Mutated Drone", "drone:light:-1:mutated" }, new[] { "Medium Mutated Drone", "drone:medium:-1:mutated" },
+                        new[] { "Heavy Mutated Drone", "drone:heavy:-1:mutated" }, new[] { "Sentry Mutated Drone", "drone:sentry:-1:mutated" }, new[] { "Stasis Webifier Drone", null } })
+                    {
+                        var got = PvpFight.DroneKind(c[0]);
+                        dk.AppendLine(c[0] + ": " + (got ?? "none") + (got == c[1] ? " PASS" : " FAIL"));
+                    }
+                    File.WriteAllText(Path.Combine(dir, "dps_pvp_dronepods.txt"), dk.ToString());
                     PvpPodSide = "left";
                     PvpDronesBar = keepDronesBar; PvpFightRecap = keepRecapCard; PvpPodSide = keepPodSide; PvpMyShip = keepMyShip;
                     f.DemoPvpLogs = null; f.pvpPilot = null; f.pvpFight.Clear(); f.DemoNow = keepNow;
